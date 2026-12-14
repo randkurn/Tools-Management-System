@@ -1,0 +1,107 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+/* Arah desain: gudang alat workshop. Netral grafit, satu aksen navy, warna status hanya untuk status.
+   Semua sudut siku (radius 0). */
+@theme {
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, monospace;
+
+  --color-page: #f4f5f6;
+  --color-card: #ffffff;
+  --color-raised: #eceef0;
+  --color-sunken: #e4e6e9;
+  --color-line: rgb(23 25 28 / 0.11);
+  --color-line-strong: rgb(23 25 28 / 0.22);
+  --color-ink: #17191c;
+  --color-ink-2: #474c54;
+  --color-ink-3: #686e77;
+
+  --color-accent: #1f3864;
+  --color-accent-hover: #182c4f;
+  --color-accent-soft: #e6eaf2;
+
+  /* Warna status Phase 3 Bab 7.5 */
+  --color-st-available: #2e9e5b;
+  --color-st-borrowed: #f2c230;
+  --color-st-overdue: #d64545;
+  --color-st-lost: #8c8c8c;
+  --color-st-pending: #3b7dd8;
+  --color-st-maintenance: #a0612b;
+
+  --color-ok-ink: #1d6b3d;
+  --color-danger: #c13434;
+  --color-danger-ink: #a12b2b;
+  --color-danger-soft: #fbeaea;
+  --color-warn-soft: #fdf6dc;
+
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-full: 0;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, ::before, ::after { border-radius: 0 !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  @apply bg-page text-ink font-sans antialiased;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* html5-qrcode: rapikan UI bawaan */
+#qr-reader { border: 0 !important; }
+#qr-reader video { width: 100% !important; object-fit: cover; }
+#qr-reader__dashboard_section_csr button,
+#qr-reader__dashboard button {
+  @apply h-10 px-4 border border-line-strong bg-card text-ink text-sm;
+}
+#qr-reader__dashboard_section_swaplink { @apply text-sm text-accent underline; }
+#qr-reader img[alt="Info icon"], #qr-reader__header_message { display: none !important; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.enter { animation: rise 320ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .enter { animation: none; } }
+
+.print-label { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  .print-label, .print-label * { visibility: visible; }
+  .print-label {
+    display: inline-flex; flex-direction: column; position: fixed; top: 0; left: 0;
+    width: 36mm; padding: 3mm; border: 1.5px solid #111; background: #fff;
+  }
+  .print-label b { font: 600 11pt var(--font-mono); margin-top: 2mm; }
+  .print-label span { font-size: 7.5pt; color: #333; }
+}
+
+/* Radio dan checkbox siku, konsisten dengan sudut 0 */
+input[type="radio"], input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex-shrink: 0;
+  width: 18px; height: 18px; margin: 0; border: 1.5px solid var(--color-ink-3); background: var(--color-card);
+  display: inline-grid; place-content: center; cursor: pointer;
+}
+input[type="radio"]::before, input[type="checkbox"]::before {
+  content: ""; width: 10px; height: 10px; transform: scale(0); background: var(--color-accent);
+  transition: transform 120ms var(--ease-out);
+}
+input[type="radio"]:checked, input[type="checkbox"]:checked { border-color: var(--color-accent); }
+input[type="radio"]:checked::before, input[type="checkbox"]:checked::before { transform: scale(1); }
