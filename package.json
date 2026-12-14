@@ -1,0 +1,27 @@
+{
+  "name": "tms",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tool Management System - inventaris alat dan peminjaman via QR Code",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "migrate": "npm run migrate -w backend",
+    "migrate:rollback": "npm run migrate:rollback -w backend",
+    "seed": "npm run seed -w backend",
+    "seed:demo": "npm run seed:demo -w backend",
+    "create-admin": "npm run create-admin -w backend",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w frontend",
+    "start": "npm run start -w backend",
+    "test": "npm run test -w backend && npm run test -w frontend",
+    "lint": "npm run lint -w backend && npm run lint -w frontend",
+    "db:local": "node scripts/local-db.mjs",
+    "test:report": "node scripts/test-report.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
