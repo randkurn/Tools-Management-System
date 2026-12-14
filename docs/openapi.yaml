@@ -1,0 +1,568 @@
+openapi: 3.0.3
+info:
+  title: Tool Management System API
+  version: 1.0.0
+  description: |
+    REST API sesuai Phase 3 Bab 5. Semua respons berbentuk
+    `{ success: true, data, meta? }` atau `{ success: false, error: { code, message, details? } }`.
+    Waktu dalam ISO 8601 UTC; frontend menampilkan WIB.
+
+    Auth: sesi cookie `tms.sid` (HttpOnly, SameSite=Lax). Semua method non-GET wajib header `X-CSRF-Token`
+    (ambil dari `GET /api/auth/csrf` atau respons login). Role selalu dibaca dari database.
+
+    Label akses: **Public** tanpa login, **TM** = Tool Master atau Admin, **Admin** = Admin saja.
+    Endpoint yang ditandai *(tambahan)* tidak ada di Phase 3 Bab 5; alasannya di docs/DECISIONS.md.
+servers:
+  - url: /api
+tags:
+  - name: Auth
+  - name: Public
+  - name: Tools
+  - name: Users
+  - name: Staff
+  - name: QR
+  - name: Borrow
+  - name: Return
+  - name: History
+  - name: Lost
+  - name: Notifications
+  - name: Settings
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: tms.sid }
+    csrf: { type: apiKey, in: header, name: X-CSRF-Token }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    QrFormat: { name: format, in: query, schema: { type: string, enum: [png, svg], default: png } }
+    Download: { name: download, in: query, schema: { type: string, enum: ['1'] } }
+    DateFrom: { name: date_from, in: query, schema: { type: string, format: date-time } }
+    DateTo: { name: date_to, in: query, schema: { type: string, format: date-time } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, QR_INVALID, QR_INACTIVE,
+                QR_TYPE_MISMATCH, TM_MISMATCH, USER_INACTIVE, TOOL_NOT_AVAILABLE, LIMIT_REACHED, NO_ACTIVE_TRANSACTION,
+                PENDING_EXPIRED, CONFLICT, ACCOUNT_LOCKED, RATE_LIMITED, INTERNAL_ERROR]
+            message: { type: string }
+            details: {}
+    Meta:
+      type: object
+      properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer }, pages: { type: integer } }
+    ToolStatus: { type: string, enum: [available, pending_authorization, borrowed, overdue, lost, maintenance] }
+    TxnStatus: { type: string, enum: [pending, borrowed, overdue, returned, returned_damaged, lost_open, lost_closed, cancelled] }
+    Staff:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        full_name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [ADMIN, TOOL_MASTER] }
+    Tool:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tool_code: { type: string, example: TL-0001 }
+        name: { type: string }
+        category_id: { type: integer }
+        category: { type: string }
+        brand: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        serial_number: { type: string, nullable: true }
+        condition: { type: string, enum: [good, fair, damaged] }
+        current_status: { $ref: '#/components/schemas/ToolStatus' }
+        is_active: { type: boolean }
+        borrower_name: { type: string, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        overdue_minutes: { type: integer }
+    ToolInput:
+      type: object
+      required: [name, category_id]
+      properties:
+        name: { type: string, maxLength: 120 }
+        category_id: { type: integer }
+        brand: { type: string, maxLength: 80 }
+        model: { type: string, maxLength: 80 }
+        serial_number: { type: string, maxLength: 80, description: Unik bila diisi }
+        condition: { type: string, enum: [good, fair, damaged] }
+        description: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_code: { type: string, example: USR-0001 }
+        full_name: { type: string }
+        email: { type: string }
+        phone: { type: string, nullable: true }
+        department: { type: string }
+        position: { type: string, nullable: true }
+        account_status: { type: string, enum: [active, inactive, suspended] }
+        active_loans: { type: integer }
+        overdue_loans: { type: integer }
+    UserInput:
+      type: object
+      required: [full_name, email, department]
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        department: { type: string }
+        position: { type: string }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        txn_code: { type: string, example: TRX-20261112-0001 }
+        tool_id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        authorized_by: { type: string, format: uuid }
+        returned_to: { type: string, format: uuid, nullable: true }
+        status: { $ref: '#/components/schemas/TxnStatus' }
+        pending_expires_at: { type: string, format: date-time, nullable: true }
+        borrowed_at: { type: string, format: date-time, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        returned_at: { type: string, format: date-time, nullable: true }
+        overdue_minutes: { type: integer }
+        return_condition: { type: string, enum: [good, damaged], nullable: true }
+        notes: { type: string, nullable: true }
+    BorrowingLimit:
+      type: object
+      properties: { used: { type: integer }, max: { type: integer }, remaining: { type: integer }, allowed: { type: boolean } }
+    Regenerate:
+      type: object
+      required: [reason]
+      properties: { reason: { type: string, minLength: 3 } }
+  responses:
+    Ok: { description: OK }
+    NoContent: { description: No Content }
+    Error: { description: Error, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    QrFile:
+      description: File QR (PNG kode saja, SVG berupa label kode + nama)
+      content:
+        image/png: { schema: { type: string, format: binary } }
+        image/svg+xml: { schema: { type: string } }
+security:
+  - session: []
+    csrf: []
+paths:
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      summary: 'Ambil token CSRF untuk sesi (tambahan, dibutuhkan sebelum login)'
+      security: []
+      responses: { '200': { description: '{ csrfToken }' } }
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: 'Login Admin/TM. Public. Rate limit + lockout 5x/15 menit.'
+      security: [{ csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [username, password], properties: { username: { type: string }, password: { type: string } } }
+      responses:
+        '200': { description: '{ user, role, csrfToken }' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '423': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: 'Logout (sesi dihancurkan). Login.'
+      responses: { '204': { $ref: '#/components/responses/NoContent' } }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: 'Profil sesi aktif. Login.'
+      responses: { '200': { description: '{ user, role, csrfToken }' }, '401': { $ref: '#/components/responses/Error' } }
+  /public/dashboard:
+    get:
+      tags: [Public]
+      summary: 'Ringkasan dan daftar tool untuk Guest. Tanpa email/telepon/ID internal.'
+      security: []
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ToolStatus' } }
+      responses:
+        '200':
+          description: '{ summary{total,available,borrowed,overdue,lost,pending,maintenance}, tools[], overdue[], categories[], borrower_info }'
+  /public/stream:
+    get:
+      tags: [Public]
+      summary: 'Server-Sent Events (event tool.updated, summary.updated)'
+      security: []
+      responses: { '200': { description: text/event-stream } }
+  /tools:
+    get:
+      tags: [Tools]
+      summary: 'Daftar tool. TM.'
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: integer } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ToolStatus' } }
+        - { name: include_inactive, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'Tool[] + meta' } }
+    post:
+      tags: [Tools]
+      summary: 'Tambah tool; kode TL-xxxx dan QR dibuat otomatis. TM.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToolInput' } } } }
+      responses: { '201': { description: Tool }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /tools/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Tools]
+      summary: 'Detail tool (termasuk qr_payload aktif). TM.'
+      responses: { '200': { description: Tool }, '404': { $ref: '#/components/responses/Error' } }
+    put:
+      tags: [Tools]
+      summary: 'Ubah data tool. Status tidak diubah lewat endpoint ini. TM.'
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ToolInput' } } } }
+      responses: { '200': { description: Tool }, '400': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+    delete:
+      tags: [Tools]
+      summary: 'Hapus tool tanpa histori (204) atau nonaktifkan tool berhistori (200 mode=deactivated). TM (A12).'
+      responses: { '200': { description: '{ mode: deactivated }' }, '204': { $ref: '#/components/responses/NoContent' }, '409': { $ref: '#/components/responses/Error' } }
+  /tools/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Tools]
+      summary: 'Ubah status manual available/maintenance. Lost → available hanya Admin. TM.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [available, maintenance] }, reason: { type: string } } } } }
+      responses: { '200': { description: Tool }, '409': { $ref: '#/components/responses/Error' } }
+  /tools/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+    get: { tags: [Tools], summary: Histori transaksi tool. TM., responses: { '200': { description: 'Transaction[]' } } }
+  /tools/{id}/qr:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/QrFormat' }, { $ref: '#/components/parameters/Download' }]
+    get: { tags: [Tools], summary: QR aktif tool. TM., responses: { '200': { $ref: '#/components/responses/QrFile' } } }
+  /tools/{id}/qr/regenerate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Tools]
+      summary: 'Buat QR baru; QR lama nonaktif (410 saat dipindai). TM.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Regenerate' } } } }
+      responses: { '201': { description: '{ qr: { id, qr_type, generated_at, payload } }' } }
+  /tools/{id}/mark-lost:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Lost]
+      summary: 'Tandai Lost; buat lost_report + replacement_request Pending; email diantrekan. TM.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [description, confirm]
+              properties: { description: { type: string, minLength: 5 }, lost_at: { type: string, format: date-time }, confirm: { type: boolean, enum: [true] } }
+      responses: { '201': { description: '{ lost_report, replacement_request }' }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /categories:
+    get: { tags: [Tools], summary: Daftar kategori. TM., responses: { '200': { description: 'Category[]' } } }
+    post:
+      tags: [Tools]
+      summary: 'Tambah kategori (nama unik). TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string }, description: { type: string } } } } } }
+      responses: { '201': { description: Category }, '409': { $ref: '#/components/responses/Error' } }
+  /users:
+    get:
+      tags: [Users]
+      summary: 'Daftar peminjam + jumlah pinjaman aktif. TM.'
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive, suspended] } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'User[] + meta' } }
+    post:
+      tags: [Users]
+      summary: 'Tambah peminjam; kode USR-xxxx dan QR dibuat otomatis. TM.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } } }
+      responses: { '201': { description: User }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Users], summary: Detail peminjam + kuota + qr_payload. TM., responses: { '200': { description: User }, '404': { $ref: '#/components/responses/Error' } } }
+    put:
+      tags: [Users]
+      summary: 'Ubah peminjam. Menonaktifkan lewat account_status hanya Admin. TM.'
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/UserInput' } } } }
+      responses: { '200': { description: User } }
+    delete:
+      tags: [Users]
+      summary: 'Nonaktifkan peminjam (soft delete). 409 bila ada transaksi aktif. Admin.'
+      responses: { '204': { $ref: '#/components/responses/NoContent' }, '409': { $ref: '#/components/responses/Error' } }
+  /users/{id}/borrowing-limit:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Users], summary: Kuota dihitung dari database. TM., responses: { '200': { description: BorrowingLimit, content: { application/json: { schema: { $ref: '#/components/schemas/BorrowingLimit' } } } } } }
+  /users/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+    get: { tags: [Users], summary: Histori transaksi peminjam. TM., responses: { '200': { description: 'Transaction[]' } } }
+  /users/{id}/qr:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/QrFormat' }, { $ref: '#/components/parameters/Download' }]
+    get: { tags: [Users], summary: QR aktif peminjam. TM., responses: { '200': { $ref: '#/components/responses/QrFile' } } }
+  /users/{id}/qr/regenerate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Users]
+      summary: 'QR peminjam baru (tambahan, setara regenerate tool). TM.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Regenerate' } } } }
+      responses: { '201': { description: '{ qr }' } }
+  /staff:
+    get: { tags: [Staff], summary: Daftar akun staf. Admin., responses: { '200': { description: 'Staff[]' } } }
+    post:
+      tags: [Staff]
+      summary: 'Buat akun staf (password min 10, di-hash argon2id; QR TM dibuat). Admin.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, full_name, email, password, role]
+              properties: { username: { type: string }, full_name: { type: string }, email: { type: string }, password: { type: string, minLength: 10 }, role: { type: string, enum: [ADMIN, TOOL_MASTER] } }
+      responses: { '201': { description: Staff }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /staff/directory:
+    get: { tags: [Staff], summary: Nama staf untuk filter History (tambahan). TM., responses: { '200': { description: '[{ id, full_name }]' } } }
+  /staff/me/qr:
+    parameters: [{ $ref: '#/components/parameters/QrFormat' }, { $ref: '#/components/parameters/Download' }]
+    get: { tags: [Staff], summary: QR Tool Master milik akun login (tambahan, halaman Profil). TM., responses: { '200': { $ref: '#/components/responses/QrFile' } } }
+  /staff/me/qr-payload:
+    get: { tags: [Staff], summary: Metadata QR milik akun login (tambahan). TM., responses: { '200': { description: '{ payload, generated_at }' } } }
+  /staff/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Staff], summary: Detail staf. Admin., responses: { '200': { description: Staff } } }
+    put:
+      tags: [Staff]
+      summary: 'Ubah staf; admin terakhir tidak boleh diturunkan; unlock membuka kunci. Ganti role/password mencabut sesi. Admin.'
+      requestBody: { content: { application/json: { schema: { type: object, properties: { username: { type: string }, full_name: { type: string }, email: { type: string }, password: { type: string }, role: { type: string }, unlock: { type: boolean } } } } } }
+      responses: { '200': { description: Staff }, '409': { $ref: '#/components/responses/Error' } }
+  /staff/{id}/active:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Staff]
+      summary: 'Aktif/nonaktif; sesi dicabut bila nonaktif. Admin terakhir dilindungi. Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [is_active], properties: { is_active: { type: boolean } } } } } }
+      responses: { '200': { description: Staff }, '409': { $ref: '#/components/responses/Error' } }
+  /staff/{id}/qr:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/QrFormat' }, { $ref: '#/components/parameters/Download' }]
+    get: { tags: [Staff], summary: QR Tool Master. Admin., responses: { '200': { $ref: '#/components/responses/QrFile' } } }
+  /staff/{id}/qr/regenerate:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Staff]
+      summary: 'QR Tool Master baru (tambahan). Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Regenerate' } } } }
+      responses: { '201': { description: '{ qr }' } }
+  /qr/resolve:
+    post:
+      tags: [QR]
+      summary: 'Validasi payload TMS1.<token> ke database (ada, aktif, tipe sesuai). TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string }, expected_type: { type: string, enum: [tool, user, tool_master] } } } } } }
+      responses:
+        '200': { description: '{ type, entity }' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+  /borrow/token/validate:
+    post:
+      tags: [Borrow]
+      summary: 'Cek awal kuota user dari QR user (keputusan akhir di /borrow/validate). TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [user_qr], properties: { user_qr: { type: string } } } } } }
+      responses: { '200': { description: '{ user, used, max, remaining, allowed, reason }' } }
+  /borrow/validate:
+    post:
+      tags: [Borrow]
+      summary: 'Validasi 3 QR dalam satu DB transaction + row lock; buat hold PENDING 5 menit. Field kuota dari klien diabaikan. TM.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [tm_qr, user_qr, tool_qr], properties: { tm_qr: { type: string }, user_qr: { type: string }, tool_qr: { type: string } } } } }
+      responses:
+        '200': { description: '{ transaction_id, txn_code, status: pending, expires_at, user, tool, slots, borrow_duration_hours }' }
+        '403': { description: TM_MISMATCH / USER_INACTIVE, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: QR_INVALID, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: TOOL_NOT_AVAILABLE, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '410': { description: QR_INACTIVE, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: LIMIT_REACHED / QR_TYPE_MISMATCH, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /borrow:
+    post:
+      tags: [Borrow]
+      summary: 'Konfirmasi hold menjadi Borrowed; due_at = now + borrow_duration_hours. Pengulangan 409. TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [transaction_id], properties: { transaction_id: { type: string, format: uuid }, notes: { type: string } } } } } }
+      responses:
+        '201': { description: '{ transaction }' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { description: PENDING_EXPIRED, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /borrow/active:
+    get:
+      tags: [Borrow]
+      summary: 'Transaksi aktif (pending/borrowed/overdue/lost_open). TM.'
+      parameters:
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: tool_id, in: query, schema: { type: string, format: uuid } }
+      responses: { '200': { description: 'Transaction[]' } }
+  /borrow/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    delete:
+      tags: [Borrow]
+      summary: 'Batalkan hold pending. TM.'
+      responses: { '204': { $ref: '#/components/responses/NoContent' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /return/validate:
+    post:
+      tags: [Return]
+      summary: 'Scan QR TM + Tool, cari transaksi borrowed/overdue. TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [tm_qr, tool_qr], properties: { tm_qr: { type: string }, tool_qr: { type: string } } } } } }
+      responses: { '200': { description: '{ transaction, overdue_minutes }' }, '404': { description: NO_ACTIVE_TRANSACTION } }
+  /return:
+    post:
+      tags: [Return]
+      summary: 'good → Available, damaged → Maintenance; overdue_minutes final disimpan. TM.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [transaction_id, condition], properties: { transaction_id: { type: string, format: uuid }, condition: { type: string, enum: [good, damaged] }, notes: { type: string } } } } }
+      responses: { '200': { description: '{ transaction, tool_status }' }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /history:
+    get:
+      tags: [History]
+      summary: 'Histori transaksi, hanya baca. TM.'
+      parameters:
+        - { $ref: '#/components/parameters/DateFrom' }
+        - { $ref: '#/components/parameters/DateTo' }
+        - { name: user_id, in: query, schema: { type: string, format: uuid } }
+        - { name: tool_id, in: query, schema: { type: string, format: uuid } }
+        - { name: tm_id, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/TxnStatus' } }
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'Transaction[] + meta' } }
+  /history/export:
+    get:
+      tags: [History]
+      summary: 'Export CSV/XLSX sesuai filter (maks 50.000 baris, sel berawalan = + - @ diberi kutip, audit EXPORT). TM.'
+      parameters: [{ name: format, in: query, schema: { type: string, enum: [csv, xlsx] } }]
+      responses: { '200': { description: File } }
+  /history/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [History], summary: Detail transaksi. TM., responses: { '200': { description: Transaction }, '404': { $ref: '#/components/responses/Error' } } }
+    delete: { tags: [History], summary: Selalu ditolak (histori tidak dapat dihapus)., responses: { '405': { $ref: '#/components/responses/Error' } } }
+  /overdue:
+    get:
+      tags: [History]
+      summary: 'Daftar transaksi overdue dengan durasi. TM.'
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+      responses: { '200': { description: '[{ tool, user, due_at, overdue_minutes }]' } }
+  /overdue/check:
+    post: { tags: [History], summary: Pemicu manual scheduler (advisory lock). Admin., responses: { '200': { description: '{ updated, expired, skipped }' } } }
+  /overdue/{id}/resend-email:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { tags: [History], summary: Antrekan ulang email pengingat overdue (tambahan, tombol Overdue Alert). TM., responses: { '202': { description: Accepted }, '409': { $ref: '#/components/responses/Error' } } }
+  /reports/overdue:
+    get:
+      tags: [History]
+      summary: 'Ringkasan keterlambatan. TM.'
+      parameters: [{ $ref: '#/components/parameters/DateFrom' }, { $ref: '#/components/parameters/DateTo' }]
+      responses: { '200': { description: '{ total, still_overdue, returned_late, average_minutes, by_user[], items[] }' } }
+  /reports/lost:
+    get:
+      tags: [History]
+      summary: 'Ringkasan kehilangan. TM.'
+      parameters: [{ $ref: '#/components/parameters/DateFrom' }, { $ref: '#/components/parameters/DateTo' }]
+      responses: { '200': { description: '{ total, by_category, by_replacement_status, by_slot_decision, items[] }' } }
+  /lost-reports:
+    get:
+      tags: [Lost]
+      summary: 'Daftar laporan kehilangan. TM.'
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [open, closed] } }, { $ref: '#/components/parameters/Page' }]
+      responses: { '200': { description: 'LostReport[]' } }
+  /lost-reports/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get: { tags: [Lost], summary: Detail laporan. TM., responses: { '200': { description: LostReport } } }
+  /lost-reports/{id}/slot-decision:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [Lost]
+      summary: 'Lepas (released) atau tahan (retained) slot peminjam. Hanya sekali. Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [decision], properties: { decision: { type: string, enum: [released, retained] }, note: { type: string } } } } } }
+      responses: { '200': { description: LostReport }, '409': { $ref: '#/components/responses/Error' } }
+  /replacement-requests:
+    get:
+      tags: [Lost]
+      summary: 'Daftar permintaan pengadaan. TM.'
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [pending, approved, rejected, purchased, received] } }]
+      responses: { '200': { description: 'ReplacementRequest[]' } }
+  /replacement-requests/{id}/status:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    patch:
+      tags: [Lost]
+      summary: 'Pending→Approved/Rejected, Approved→Purchased→Received; transisi lain 400. Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [approved, rejected, purchased, received] }, purchase_notes: { type: string } } } } } }
+      responses: { '200': { description: ReplacementRequest }, '400': { $ref: '#/components/responses/Error' } }
+  /replacement-requests/{id}/resend-email:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { tags: [Lost], summary: Kirim ulang email kehilangan (hanya bila pending/failed). TM., responses: { '202': { description: ReplacementRequest }, '409': { $ref: '#/components/responses/Error' } } }
+  /notifications:
+    get:
+      tags: [Notifications]
+      summary: 'Notifikasi in-app sesuai role (meta.unread). Login.'
+      parameters: [{ name: unread, in: query, schema: { type: boolean } }, { $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/Limit' }]
+      responses: { '200': { description: 'Notification[]' } }
+  /notifications/read-all:
+    post: { tags: [Notifications], summary: Tandai semua dibaca (tambahan). Login., responses: { '200': { description: '{ updated }' } } }
+  /notifications/{id}/read:
+    parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+    patch: { tags: [Notifications], summary: Tandai dibaca. Login., responses: { '200': { description: Notification } } }
+  /notifications/send:
+    post:
+      tags: [Notifications]
+      summary: 'Kirim pemberitahuan manual (email/in_app; WhatsApp di luar MVP). Admin.'
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [type, channel, message], properties: { type: { type: string }, channel: { type: string, enum: [in_app, email, whatsapp] }, recipient: { type: string }, title: { type: string }, message: { type: string } } } } }
+      responses: { '202': { description: Accepted }, '400': { $ref: '#/components/responses/Error' } }
+  /notifications/email-outbox:
+    get: { tags: [Notifications], summary: Antrean email dan status kirim (tambahan). Admin., responses: { '200': { description: 'Notification[]' } } }
+  /settings:
+    get: { tags: [Settings], summary: Semua setting. Admin., responses: { '200': { description: 'Setting[]' } } }
+    put:
+      tags: [Settings]
+      summary: 'Ubah beberapa setting sekaligus { key: value } dengan validasi tipe/rentang. Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses: { '200': { description: 'Setting[]' }, '400': { $ref: '#/components/responses/Error' } }
+  /settings/{key}:
+    parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
+    put:
+      tags: [Settings]
+      summary: 'Ubah satu setting. Admin.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [value], properties: { value: {} } } } } }
+      responses: { '200': { description: 'Setting[]' }, '400': { $ref: '#/components/responses/Error' }, '404': { $ref: '#/components/responses/Error' } }
+  /audit-logs:
+    get:
+      tags: [Settings]
+      summary: 'Audit log, hanya baca. Admin.'
+      parameters:
+        - { name: actor, in: query, schema: { type: string } }
+        - { name: action, in: query, schema: { type: string } }
+        - { name: entity, in: query, schema: { type: string } }
+        - { $ref: '#/components/parameters/DateFrom' }
+        - { $ref: '#/components/parameters/DateTo' }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses: { '200': { description: 'AuditLog[]' } }
+  /openapi.json:
+    get: { tags: [Settings], summary: Spesifikasi ini dalam JSON. Admin., responses: { '200': { description: OpenAPI } } }
