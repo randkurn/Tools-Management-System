@@ -1,8 +1,8 @@
 # Test Report
 
-Dibuat otomatis oleh `npm run test:report` pada 4/12/2026, 15.25.16 WIB.
+Dibuat otomatis oleh `npm run test:report` pada 17/12/2026, 09.53.22 WIB.
 
-Ringkasan: **105 dari 105 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
+Ringkasan: **122 dari 122 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
 
 Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server nyata. Konfigurasi = diverifikasi saat deploy.
 
@@ -220,6 +220,7 @@ Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server n
 | `backend/tests/crud_qr.test.js` | Tool tanpa histori benar-benar dihapus (204) | Lulus |
 | `backend/tests/crud_qr.test.js` | TM tidak bisa menghapus user (Admin saja); kategori unik | Lulus |
 | `backend/tests/crud_qr.test.js` | Staff: password min 10, admin terakhir tidak boleh dinonaktifkan, QR TM dibuat | Lulus |
+| `backend/tests/crud_qr.test.js` | Staff: edit profil, reset password, dan buka kunci tersimpan serta tercatat di audit tanpa password | Lulus |
 | `backend/tests/crud_qr.test.js` | borrowing-limit dihitung dari database | Lulus |
 | `backend/tests/crud_qr.test.js` | QR user dan staf bisa diunduh; QR staf hanya Admin | Lulus |
 | `backend/tests/history_admin.test.js` | TC-HIS-01 Filter history: user, tool, TM, status, q, tanggal | Lulus |
@@ -253,6 +254,20 @@ Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server n
 | `backend/tests/overdue_lost.test.js` | TC-LST-07 Transisi pengadaan tidak valid (Pending → Received): 400; alur lengkap INT-04 | Lulus |
 | `backend/tests/overdue_lost.test.js` | Tool Lost dipulihkan ke Available hanya oleh Admin setelah slot diputuskan | Lulus |
 | `backend/tests/overdue_lost.test.js` | Laporan overdue dan lost (FR-33) | Lulus |
+| `backend/tests/photo_due.test.js` | Tool baru wajib punya foto; foto bisa diganti dan yang lama tetap tersimpan | Lulus |
+| `backend/tests/photo_due.test.js` | Peminjaman tanpa foto ditolak dan hold tetap bisa dikonfirmasi | Lulus |
+| `backend/tests/photo_due.test.js` | Pengembalian kondisi good tanpa foto ditolak, data tidak berubah | Lulus |
+| `backend/tests/photo_due.test.js` | Pengembalian kondisi damaged tanpa foto ditolak, data tidak berubah | Lulus |
+| `backend/tests/photo_due.test.js` | Foto pinjam dan kembali tampil di return, History, dan sebagai kondisi terakhir | Lulus |
+| `backend/tests/photo_due.test.js` | Isi yang bukan gambar ditolak walau labelnya gambar; tidak ada file tersisa | Lulus |
+| `backend/tests/photo_due.test.js` | Konfirmasi ganda hanya menyimpan satu foto | Lulus |
+| `backend/tests/photo_due.test.js` | Foto transaksi tidak bisa diubah atau dihapus lewat koneksi aplikasi | Lulus |
+| `backend/tests/photo_due.test.js` | Guest melihat foto barang saja, tanpa ID internal; foto transaksi butuh login | Lulus |
+| `backend/tests/photo_due.test.js` | Tool tanpa histori yang dihapus ikut menghapus file fotonya | Lulus |
+| `backend/tests/photo_due.test.js` | Durasi dalam jam | Lulus |
+| `backend/tests/photo_due.test.js` | Sampai tanggal dan jam tertentu, lalu overdue mengikuti waktu itu | Lulus |
+| `backend/tests/photo_due.test.js` | Ditolak: waktu lampau, durasi 0, pecahan, dua-duanya diisi; hold tetap ada | Lulus |
+| `backend/tests/photo_due.test.js` | Batas terlama diatur Admin dan ditegakkan server | Lulus |
 | `backend/tests/security.test.js` | TC-SEC-01 Guest akses API admin: 401 | Lulus |
 | `backend/tests/security.test.js` | TC-SEC-02 / AC-13 TM akses fitur Admin: 403 + audit ACCESS_DENIED | Lulus |
 | `backend/tests/security.test.js` | TC-SEC-03 Manipulasi role dari klien diabaikan | Lulus |
@@ -277,3 +292,5 @@ Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server n
 | `frontend/src/test/ui.test.jsx` | input WIB dikonversi ke UTC | Lulus |
 | `frontend/src/test/ui.test.jsx` | Enter mengirim isi QR lalu mengosongkan input | Lulus |
 | `frontend/src/test/ui.test.jsx` | tidak mengirim saat disabled | Lulus |
+| `frontend/src/test/ui.test.jsx` | durasi hari dan jam | Lulus |
+| `frontend/src/test/ui.test.jsx` | sampai waktu tertentu dibaca sebagai WIB | Lulus |

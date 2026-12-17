@@ -1,13 +1,14 @@
 # Last state
 
-Terakhir diperbarui: 4 Desember 2026.
+Terakhir diperbarui: 17 Desember 2026.
 
 ## Selesai
 
 - M0–M8 sesuai prompt eksekusi. Semua fitur Must Have berjalan; Should Have (export CSV/XLSX, email overdue, laporan overdue/lost) juga ada.
 - Backend: 12 tabel + session, constraint dan index Bab 4.4, service layer dengan row lock, scheduler overdue (advisory lock + catch-up), email queue retry 3x, audit append-only.
 - Frontend: Home publik real-time (SSE + fallback polling), Login, Tool DB, User DB, History, Management (Peminjaman, Pengembalian, Overdue, Lost & pengadaan, QR Generator, Laporan, Notifikasi, Profil, Akun staf, Settings, Audit log, Antrean email).
-- Test: 105 test otomatis lulus (`docs/TEST_REPORT.md`). Backup/restore diverifikasi manual di dev.
+- Foto barang, foto saat dipinjam, dan foto saat dikembalikan (D21); batas kembali dipilih saat peminjaman (D22).
+- Test: 122 test otomatis lulus (`docs/TEST_REPORT.md`). Backup/restore diverifikasi manual di dev.
 - Dokumen: README, `.env.example`, `docs/openapi.yaml` (diuji mencakup semua route), DECISIONS, TEST_REPORT.
 
 ## Menjalankan

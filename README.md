@@ -1,6 +1,6 @@
 # Tool Management System
 
-Web app untuk inventaris alat gudang dan peminjaman lewat QR Code. Tool Master memindai tiga QR (Tool Master, peminjam, tool) untuk meminjamkan alat dan dua QR untuk menerima pengembalian. Sistem membatasi 5 alat aktif per peminjam, menandai keterlambatan otomatis, mencatat kehilangan beserta permintaan pengadaan lewat email, dan menyimpan histori serta audit log permanen. Aplikasi berjalan di server lokal (LAN).
+Web app untuk inventaris alat gudang dan peminjaman lewat QR Code. Tool Master memindai tiga QR (Tool Master, peminjam, tool) untuk meminjamkan alat dan dua QR untuk menerima pengembalian. Foto kondisi wajib saat alat dipinjam dan dikembalikan, dan Tool Master memilih durasi atau batas waktu kembali. Sistem membatasi 5 alat aktif per peminjam, menandai keterlambatan otomatis, mencatat kehilangan beserta permintaan pengadaan lewat email, dan menyimpan histori serta audit log permanen. Aplikasi berjalan di server lokal (LAN).
 
 Dokumen desain ada di `docs/`: Phase 2–5, `openapi.yaml`, `DECISIONS.md`, `TEST_REPORT.md`, `LAST_STATE.md`.
 
@@ -98,9 +98,10 @@ npm run lint
 | `EMAIL_TRANSPORT` | `smtp` / `file` / `disabled` | `file` menyimpan email ke `backend/var/outbox` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | | Menunggu akun SMTP. Password hanya di env |
 | `LOST_EMAIL_RECIPIENT` | `pengadaan@...` | Bila kosong dipakai Settings `lost_email_recipient` |
+| `PHOTO_DIR` | `backend/var/photos` | Folder file foto, ikut dicadangkan oleh skrip backup |
 | `SCHEDULER_ENABLED` | `true` | Matikan bila menjalankan instance kedua |
 
-Nilai bisnis (durasi pinjam, kuota, hold pending, info peminjam publik, penerima email) diubah Admin di menu Settings dan tersimpan di tabel `system_settings`.
+Nilai bisnis (durasi pinjam awal dan terlama, kuota, hold pending, info peminjam publik, penerima email) diubah Admin di menu Settings dan tersimpan di tabel `system_settings`.
 
 ## Deploy ke server lokal
 
@@ -114,7 +115,9 @@ Panduan lengkap ada di Phase 5–6 Bab 7–11. Ringkasnya untuk Ubuntu/Debian:
 6. Nginx: salin `deploy/nginx/tms.conf` ke `/etc/nginx/sites-available/tms`, aktifkan, `sudo nginx -t && sudo systemctl reload nginx`.
 7. PM2: `pm2 start deploy/ecosystem.config.cjs && pm2 save && pm2 startup`.
 8. Firewall: buka 443 (dan 80 untuk redirect) ke LAN; tutup 3000 dan 5432 dari luar localhost.
-9. Backup harian: `0 2 * * * /opt/tms/scripts/backup.sh`. Uji restore mingguan dengan `scripts/restore.sh <file> <db_uji>`.
+9. Backup harian: `0 2 * * * /opt/tms/scripts/backup.sh`. Hasilnya dua file: dump database dan arsip foto. Uji restore mingguan dengan `scripts/restore.sh <file> <db_uji>`.
+
+Memperbarui versi yang sudah terpasang: `git pull`, `npm ci`, `npm run migrate`, `npm run build`, lalu restart aplikasi.
 
 Server Windows: jalankan backend dengan PM2 (`pm2-windows-startup`) atau NSSM, Nginx for Windows dengan konfigurasi yang sama, dan `scripts/backup.ps1` lewat Task Scheduler.
 
