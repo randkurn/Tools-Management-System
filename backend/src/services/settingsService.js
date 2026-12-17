@@ -11,6 +11,7 @@ function cast(row) {
 // Aturan rentang per key
 const RULES = {
   borrow_duration_hours: { min: 1, max: 720 },
+  max_borrow_hours: { min: 1, max: 8760 },
   max_active_tools: { min: 1, max: 50 },
   pending_timeout_minutes: { min: 1, max: 60 },
   overdue_check_interval_min: { min: 1, max: 60 },
@@ -80,7 +81,9 @@ export async function updateSettings(ctx, values) {
       await trx('system_settings').where({ key }).update({ value, updated_by: ctx.actor.id, updated_at: trx.fn.now() });
       await audit(trx, ctx, 'SETTING_UPDATED', 'system_settings', key, { value: row.value }, { value });
     }
-    return getSettings(trx);
+    const s = await getSettings(trx);
+    if (s.borrow_duration_hours > s.max_borrow_hours) throw invalid('Durasi pinjam awal tidak boleh melebihi batas terlama durasi pinjam');
+    return s;
   });
 }
 

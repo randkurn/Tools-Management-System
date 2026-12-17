@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, qrOf } from './helpers.js';
+import { resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, qrOf, PHOTO } from './helpers.js';
 
 describe('CRUD dan QR', () => {
   let admin;
@@ -63,7 +63,7 @@ describe('CRUD dan QR', () => {
   it('Serial number dan email ganda ditolak 409; validasi wajib 400', async () => {
     await makeTool(tm, { serial_number: 'DUP-1' });
     const cat = await owner('categories').first('id');
-    expect((await tm.post('/api/tools', { name: 'X', category_id: cat.id, serial_number: 'DUP-1' })).status).toBe(409);
+    expect((await tm.post('/api/tools', { name: 'X', category_id: cat.id, serial_number: 'DUP-1', photo: PHOTO })).status).toBe(409);
     expect((await tm.post('/api/tools', { category_id: cat.id })).status).toBe(400);
     await makeUser(tm, { email: 'sama@test.local' });
     expect((await tm.post('/api/users', { full_name: 'Lain', email: 'SAMA@test.local', department: 'QC' })).status).toBe(409);
@@ -88,7 +88,7 @@ describe('CRUD dan QR', () => {
     expect((await tm.del(`/api/tools/${t.id}`)).status).toBe(409); // sedang dipinjam
     expect((await admin.del(`/api/users/${u.id}`)).status).toBe(409); // pinjaman aktif
     const v = await tm.post('/api/return/validate', { tm_qr: tmRow.qr, tool_qr: t.qr });
-    await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good' });
+    await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good', photo: PHOTO });
     const del = await tm.del(`/api/tools/${t.id}`);
     expect(del.status).toBe(200);
     expect(del.body.data.mode).toBe('deactivated');

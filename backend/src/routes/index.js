@@ -4,13 +4,14 @@ import YAML from 'yaml';
 import swaggerUi from 'swagger-ui-express';
 import { validate } from '../middleware/validate.js';
 import { authenticate, staffOnly, adminOnly } from '../middleware/auth.js';
-import { loginLimiter } from '../middleware/security.js';
+import { loginLimiter, photoLimiter } from '../middleware/security.js';
 import { config } from '../config.js';
 import * as S from './schemas.js';
 import * as auth from '../controllers/authController.js';
 import * as tools from '../controllers/toolController.js';
 import * as users from '../controllers/userController.js';
 import * as txn from '../controllers/txnController.js';
+import * as photos from '../controllers/photoController.js';
 import * as adm from '../controllers/adminController.js';
 import { publicStream } from '../lib/sse.js';
 
@@ -28,6 +29,10 @@ r.get('/auth/me', authenticate, auth.me);
 // Public
 r.get('/public/dashboard', v({ query: S.dashboardQuery }), adm.publicDashboard);
 r.get('/public/stream', publicStream);
+r.get('/public/tools/:code/photo', photoLimiter, v({ params: S.toolCodeParam }), photos.publicTool);
+
+// Foto (barang, saat dipinjam, saat dikembalikan)
+r.get('/photos/:id', photoLimiter, staffOnly, v(id), photos.get);
 
 // Tools & categories
 r.get('/tools', staffOnly, v({ query: S.toolListQuery }), tools.list);

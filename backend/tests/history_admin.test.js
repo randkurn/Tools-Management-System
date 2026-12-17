@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import ExcelJS from 'exceljs';
-import { resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow } from './helpers.js';
+import { resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, PHOTO } from './helpers.js';
 
 const binaryParser = (res, cb) => {
   const chunks = [];
@@ -31,7 +31,7 @@ describe('History, Admin, Notifikasi', () => {
     const u2 = await makeUser(tm, { full_name: 'Citra Lestari' });
     const b1 = await borrow(tm, tmRow.qr, u1, t1);
     await borrow(tm2, tm2Row.qr, u2, t2);
-    await tm.post('/api/return', { transaction_id: b1.body.data.transaction.id, condition: 'good' });
+    await tm.post('/api/return', { transaction_id: b1.body.data.transaction.id, condition: 'good', photo: PHOTO });
     const ids = async (qs) => (await tm.get(`/api/history?${qs}`)).body.data.map((x) => x.tool_code);
     expect(await ids(`user_id=${u1.id}`)).toEqual([t1.tool_code]);
     expect(await ids(`tool_id=${t2.id}`)).toEqual([t2.tool_code]);
@@ -116,7 +116,7 @@ describe('History, Admin, Notifikasi', () => {
   it('TC-NTF-01 Notifikasi in-app muncul sesuai role; tandai dibaca', async () => {
     const t = await makeTool(tm);
     const b = await borrow(tm, tmRow.qr, await makeUser(tm), t);
-    await tm.post('/api/return', { transaction_id: b.body.data.transaction.id, condition: 'good' });
+    await tm.post('/api/return', { transaction_id: b.body.data.transaction.id, condition: 'good', photo: PHOTO });
     await owner('notifications').insert({ type: 'system', channel: 'in_app', title: 'Khusus admin', message: 'x', target_role: 'admin', delivery_status: 'sent' });
     const tmList = await tm.get('/api/notifications');
     const types = tmList.body.data.map((n) => n.type);
@@ -146,7 +146,7 @@ describe('History, Admin, Notifikasi', () => {
     for (let i = 0; i < 5; i += 1) txns.push((await borrow(tm, tmRow.qr, u, await makeTool(tm))).body.data.transaction);
     const sixth = await makeTool(tm);
     expect((await borrow(tm, tmRow.qr, u, sixth)).status).toBe(422);
-    await tm.post('/api/return', { transaction_id: txns[0].id, condition: 'good' });
+    await tm.post('/api/return', { transaction_id: txns[0].id, condition: 'good', photo: PHOTO });
     expect((await borrow(tm, tmRow.qr, u, sixth)).status).toBe(201);
   });
 });

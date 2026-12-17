@@ -12,7 +12,11 @@ export const app = createApp();
 export const owner = knexFactory({ client: 'pg', connection: process.env.TEST_MIGRATION_DATABASE_URL, pool: { min: 0, max: 3 } });
 export const PASSWORD = 'Password-Uji-123';
 
-const TABLES = ['audit_logs', 'replacement_requests', 'lost_reports', 'notifications', 'transactions', 'qr_codes', 'tools', 'users',
+// PNG 1x1 yang sah
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+export const PHOTO = `data:image/png;base64,${PNG.toString('base64')}`;
+
+const TABLES = ['photos', 'audit_logs', 'replacement_requests', 'lost_reports', 'notifications', 'transactions', 'qr_codes', 'tools', 'users',
   'tool_masters', 'categories', 'roles', 'system_settings', 'session'];
 
 export async function resetDb() {
@@ -69,7 +73,7 @@ export async function qrOf(type, id) {
 
 export async function makeTool(tm, data = {}) {
   const cat = await owner('categories').first('id');
-  const res = await tm.post('/api/tools', { name: 'Multimeter Uji', category_id: cat.id, brand: 'Fluke', ...data });
+  const res = await tm.post('/api/tools', { name: 'Multimeter Uji', category_id: cat.id, brand: 'Fluke', photo: PHOTO, ...data });
   if (res.status !== 201) throw new Error(`makeTool ${res.status} ${JSON.stringify(res.body)}`);
   return { ...res.body.data, qr: await qrOf('tool', res.body.data.id) };
 }
@@ -83,10 +87,10 @@ export async function makeUser(tm, data = {}) {
 }
 
 // Pinjam penuh: validate + confirm
-export async function borrow(tm, tmQr, user, tool) {
+export async function borrow(tm, tmQr, user, tool, extra = {}) {
   const v = await tm.post('/api/borrow/validate', { tm_qr: tmQr, user_qr: user.qr, tool_qr: tool.qr });
   if (v.status !== 200) return v;
-  return tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id });
+  return tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id, photo: PHOTO, ...extra });
 }
 
 export { db, clock };

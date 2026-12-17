@@ -1,11 +1,12 @@
 import { db, ACTIVE_TXN_STATUSES } from '../db/knex.js';
-import { AppError, limitMessage, notFound } from '../lib/errors.js';
+import { AppError, invalid, limitMessage, notFound } from '../lib/errors.js';
 import { audit } from '../lib/audit.js';
 import { clock, minutes, hours } from '../lib/clock.js';
 import { nextTxnCode } from '../lib/codes.js';
 import { emitToolChange } from '../lib/events.js';
 import { resolveToken, describeQr } from './qrService.js';
 import { getSettings } from './settingsService.js';
+import { photoTransaction, savePhoto, activeToolPhotoId, lastConditionPhoto } from './photoService.js';
 import { notifyInApp } from './notificationService.js';
 
 const STATUS_REASON = {
@@ -121,9 +122,17 @@ export async function validateBorrow(ctx, staff, { tm_qr, user_qr, tool_qr }) {
       status: 'pending',
       expires_at: expiresAt,
       user: { id: user.id, user_code: user.user_code, full_name: user.full_name, department: user.department },
-      tool: { id: tool.id, tool_code: tool.tool_code, name: tool.name, condition: tool.condition },
+      tool: {
+        id: tool.id,
+        tool_code: tool.tool_code,
+        name: tool.name,
+        condition: tool.condition,
+        photo_id: await activeToolPhotoId(tool.id, trx),
+        last_photo: await lastConditionPhoto(tool.id, trx),
+      },
       slots: { used: used + 1, max: s.max_active_tools, remaining: s.max_active_tools - used - 1 },
       borrow_duration_hours: s.borrow_duration_hours,
+      max_borrow_hours: s.max_borrow_hours,
       _tool: updatedTool,
     };
   });
@@ -132,33 +141,43 @@ export async function validateBorrow(ctx, staff, { tm_qr, user_qr, tool_qr }) {
   return result;
 }
 
+// Batas kembali pilihan Tool Master: durasi, waktu tertentu, atau durasi awal dari Settings (D22)
+export function resolveDueAt(now, { duration_hours, due_at }, s) {
+  const due = due_at ? new Date(due_at) : new Date(now.getTime() + hours(duration_hours ?? s.borrow_duration_hours));
+  if (due <= now) throw invalid('Waktu batas kembali harus setelah waktu sekarang');
+  if (due.getTime() - now.getTime() > hours(s.max_borrow_hours)) throw invalid(`Durasi pinjam maksimal ${s.max_borrow_hours} jam`);
+  return due;
+}
+
 // POST /api/borrow — konfirmasi hold menjadi Borrowed (idempoten: pengulangan ditolak 409)
-export async function confirmBorrow(ctx, staff, { transaction_id, notes }) {
+export async function confirmBorrow(ctx, staff, { transaction_id, notes, duration_hours, due_at, photo }) {
   const now = clock.now();
   // Hold kedaluwarsa dibatalkan di transaksi tersendiri agar tetap tersimpan walau request ditolak
   const expired = await db.transaction((trx) => expirePending(trx, now, { id: transaction_id }));
   if (expired) throw new AppError('PENDING_EXPIRED', 'Waktu hold 5 menit habis. Tool dikembalikan ke Available, silakan scan ulang.');
 
-  const out = await db.transaction(async (trx) => {
+  const out = await photoTransaction(async (trx, saved) => {
     const txn = await trx('transactions').where({ id: transaction_id }).forUpdate().first();
     if (!txn) throw notFound('Transaksi');
     if (txn.status === 'cancelled') throw new AppError('PENDING_EXPIRED', 'Transaksi sudah dibatalkan atau kedaluwarsa');
     if (txn.status !== 'pending') throw new AppError('CONFLICT', 'Transaksi ini sudah dikonfirmasi sebelumnya');
     if (txn.authorized_by !== staff.id) throw new AppError('TM_MISMATCH', 'Hanya Tool Master yang memvalidasi yang dapat mengonfirmasi transaksi ini');
     const s = await getSettings(trx);
-    const dueAt = new Date(now.getTime() + hours(s.borrow_duration_hours));
+    const dueAt = resolveDueAt(now, { duration_hours, due_at }, s);
     const [updated] = await trx('transactions')
       .where({ id: txn.id })
       .update({ status: 'borrowed', borrowed_at: now, due_at: dueAt, pending_expires_at: null, notes: notes || null, updated_at: now })
       .returning('*');
     const [tool] = await trx('tools').where({ id: txn.tool_id }).update({ current_status: 'borrowed', updated_at: now }).returning('*');
     const user = await trx('users').where({ id: txn.user_id }).first('full_name', 'user_code');
+    const photoId = await savePhoto(trx, saved, { kind: 'borrow', tool_id: tool.id, transaction_id: txn.id, staff_id: staff.id, photo });
     await audit(trx, ctx, 'BORROW_CREATED', 'transactions', txn.id, { status: 'pending' }, {
       status: 'borrowed',
       tool_code: tool.tool_code,
       user_code: user.user_code,
       borrowed_at: now,
       due_at: dueAt,
+      photo_id: photoId,
     });
     await notifyInApp(trx, {
       type: 'borrow',

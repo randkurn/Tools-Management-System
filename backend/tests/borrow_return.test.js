@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import { app, resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, clock } from './helpers.js';
+import { app, resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, clock, PHOTO } from './helpers.js';
 
 const LIMIT_MSG = 'Borrowing Limit Reached. You can only borrow a maximum of 5 tools at the same time. Please return an existing tool first.';
 
@@ -33,7 +33,7 @@ describe('Borrowing', () => {
     expect(v.body.data.status).toBe('pending');
     expect(new Date(v.body.data.expires_at) - Date.now()).toBeGreaterThan(4 * 60_000);
     expect((await owner('tools').where({ id: t.id }).first()).current_status).toBe('pending_authorization');
-    const c = await tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id, notes: 'Untuk lini 2' });
+    const c = await tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id, notes: 'Untuk lini 2', photo: PHOTO });
     expect(c.status).toBe(201);
     const x = c.body.data.transaction;
     expect(x.status).toBe('borrowed');
@@ -142,7 +142,7 @@ describe('Borrowing', () => {
     const u = await makeUser(tm);
     const v = await tm.post('/api/borrow/validate', { tm_qr: tmRow.qr, user_qr: u.qr, tool_qr: t.qr });
     clock.advance(5 * 60_000 + 1000);
-    const c = await tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id });
+    const c = await tm.post('/api/borrow', { transaction_id: v.body.data.transaction_id, photo: PHOTO });
     expect(c.status).toBe(410);
     expect(c.body.error.code).toBe('PENDING_EXPIRED');
     expect((await owner('tools').where({ id: t.id }).first()).current_status).toBe('available');
@@ -165,7 +165,7 @@ describe('Borrowing', () => {
     const u = await makeUser(tm);
     const v = await tm.post('/api/borrow/validate', { tm_qr: tmRow.qr, user_qr: u.qr, tool_qr: t.qr });
     const id = v.body.data.transaction_id;
-    const rs = await Promise.all([tm.post('/api/borrow', { transaction_id: id }), tm.post('/api/borrow', { transaction_id: id })]);
+    const rs = await Promise.all([tm.post('/api/borrow', { transaction_id: id, photo: PHOTO }), tm.post('/api/borrow', { transaction_id: id, photo: PHOTO })]);
     expect(rs.map((r) => r.status).sort()).toEqual([201, 409]);
     expect(await owner('transactions').where({ tool_id: t.id }).whereIn('status', ['borrowed']).count('* as c').first()).toEqual({ c: 1 });
   });
@@ -217,7 +217,7 @@ describe('Borrowing', () => {
     const wrongType = await tm.post('/api/borrow/validate', { tm_qr: tmRow.qr, user_qr: t.qr, tool_qr: t.qr });
     expect(wrongType.status).toBe(422);
     const v = await tm.post('/api/borrow/validate', { tm_qr: tmRow.qr, user_qr: u.qr, tool_qr: t.qr });
-    expect((await tmB.post('/api/borrow', { transaction_id: v.body.data.transaction_id })).status).toBe(403);
+    expect((await tmB.post('/api/borrow', { transaction_id: v.body.data.transaction_id, photo: PHOTO })).status).toBe(403);
   });
 
   it('borrow/token/validate memberi info slot awal', async () => {
@@ -260,19 +260,19 @@ describe('Returning', () => {
     const v = await tm.post('/api/return/validate', { tm_qr: tmRow.qr, tool_qr: t.qr });
     expect(v.status).toBe(200);
     expect(v.body.data.transaction.user_code).toBe(u.user_code);
-    const r = await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good' });
+    const r = await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good', photo: PHOTO });
     expect(r.status).toBe(200);
     expect(r.body.data.tool_status).toBe('available');
     expect(r.body.data.transaction.returned_at).toBeTruthy();
     expect(r.body.data.transaction.returned_to).toBe(tmRow.id);
     expect((await tm.get(`/api/users/${u.id}/borrowing-limit`)).body.data.used).toBe(0);
     expect(await owner('audit_logs').where({ action: 'RETURN_COMPLETED' }).first()).toBeTruthy();
-    expect((await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good' })).status).toBe(409);
+    expect((await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good', photo: PHOTO })).status).toBe(409);
   });
 
   it('TC-RET-02 / AC-07 Return rusak: Maintenance, bukan Available; slot kembali', async () => {
     const { t, u, txn } = await borrowed();
-    const r = await tm.post('/api/return', { transaction_id: txn.id, condition: 'damaged', notes: 'Layar retak' });
+    const r = await tm.post('/api/return', { transaction_id: txn.id, condition: 'damaged', notes: 'Layar retak', photo: PHOTO });
     expect(r.body.data.tool_status).toBe('maintenance');
     expect(r.body.data.transaction.status).toBe('returned_damaged');
     expect((await owner('tools').where({ id: t.id }).first()).condition).toBe('damaged');
@@ -281,7 +281,7 @@ describe('Returning', () => {
 
   it('Kondisi wajib dipilih sebelum konfirmasi', async () => {
     const { txn } = await borrowed();
-    expect((await tm.post('/api/return', { transaction_id: txn.id })).status).toBe(400);
+    expect((await tm.post('/api/return', { transaction_id: txn.id, photo: PHOTO })).status).toBe(400);
   });
 
   it('TC-RET-03 Return tanpa transaksi aktif: 404 NO_ACTIVE_TRANSACTION', async () => {
@@ -301,7 +301,7 @@ describe('Returning', () => {
     expect(home.body.data.overdue.map((x) => x.tool_code)).toContain(t.tool_code);
     const v = await tm.post('/api/return/validate', { tm_qr: tmRow.qr, tool_qr: t.qr });
     expect(v.body.data.overdue_minutes).toBe(90);
-    const r = await tm.post('/api/return', { transaction_id: txn.id, condition: 'good' });
+    const r = await tm.post('/api/return', { transaction_id: txn.id, condition: 'good', photo: PHOTO });
     expect(r.body.data.transaction.status).toBe('returned');
     expect(r.body.data.transaction.overdue_minutes).toBe(90);
   });
@@ -315,7 +315,7 @@ describe('Returning', () => {
 
   it('INT-05 Return rusak lalu dikembalikan ke Available; tidak dipinjamkan selama Maintenance', async () => {
     const { t, txn } = await borrowed();
-    await tm.post('/api/return', { transaction_id: txn.id, condition: 'damaged' });
+    await tm.post('/api/return', { transaction_id: txn.id, condition: 'damaged', photo: PHOTO });
     const u2 = await makeUser(tm);
     expect((await tm.post('/api/borrow/validate', { tm_qr: tmRow.qr, user_qr: u2.qr, tool_qr: t.qr })).status).toBe(409);
     expect((await tm.patch(`/api/tools/${t.id}/status`, { status: 'available', reason: 'Selesai diperbaiki' })).status).toBe(200);

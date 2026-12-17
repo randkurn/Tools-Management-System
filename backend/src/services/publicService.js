@@ -17,6 +17,9 @@ export async function dashboard({ q, category, status }) {
       this.on('x.tool_id', 't.id').andOnIn('x.status', ACTIVE_TXN_STATUSES);
     })
     .leftJoin('users as u', 'u.id', 'x.user_id')
+    .leftJoin('photos as p', function joinPhoto() {
+      this.on('p.tool_id', 't.id').andOnVal('p.kind', 'tool').andOnVal('p.is_active', true);
+    })
     .where('t.is_active', true);
 
   const summaryRows = await qb.clone().select('t.current_status').count('* as n').groupBy('t.current_status');
@@ -40,7 +43,7 @@ export async function dashboard({ q, category, status }) {
 
   const rows = await qb
     .select('t.tool_code', 't.name', 't.brand', 't.model', 't.current_status', 'c.id as category_id', 'c.name as category', 'x.status as txn_status',
-      'x.borrowed_at', 'x.due_at', 'u.full_name as borrower_name', 'u.department as borrower_department')
+      'x.borrowed_at', 'x.due_at', 'p.created_at as photo_at', 'u.full_name as borrower_name', 'u.department as borrower_department')
     .orderBy('t.tool_code');
 
   const tools = rows.map((r) => ({
@@ -48,6 +51,8 @@ export async function dashboard({ q, category, status }) {
     name: r.name,
     brand: r.brand,
     model: r.model,
+    // Versi di URL berubah saat foto diganti, sehingga cache browser ikut berganti
+    photo_url: r.photo_at ? `/api/public/tools/${r.tool_code}/photo?v=${new Date(r.photo_at).getTime()}` : null,
     category: r.category,
     category_id: r.category_id,
     status: r.current_status,

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import http from 'node:http';
 import request from 'supertest';
-import { app, resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow } from './helpers.js';
+import { app, resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, PHOTO } from './helpers.js';
 
 describe('Integrasi', () => {
   let tm;
@@ -23,7 +23,7 @@ describe('Integrasi', () => {
     expect(home.body.data.tools.find((x) => x.tool_code === t.tool_code).status).toBe('borrowed');
     expect(home.body.data.summary.borrowed).toBe(1);
     const v = await tm.post('/api/return/validate', { tm_qr: tmRow.qr, tool_qr: t.qr });
-    await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good' });
+    await tm.post('/api/return', { transaction_id: v.body.data.transaction.id, condition: 'good', photo: PHOTO });
     home = await request(app).get('/api/public/dashboard');
     expect(home.body.data.tools.find((x) => x.tool_code === t.tool_code).status).toBe('available');
     const h = await tm.get(`/api/history/${b.body.data.transaction.id}`);

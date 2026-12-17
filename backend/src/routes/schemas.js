@@ -8,6 +8,10 @@ export const uuidParam = z.object({ id: z.string().uuid('ID tidak valid') });
 export const qrPayload = z.string().trim().min(1, 'QR wajib dipindai').max(200);
 const dateStr = z.preprocess((v) => (v === '' ? undefined : v), z.string().datetime({ offset: true }).or(z.string().date()).optional());
 
+export const toolCodeParam = z.object({ code: z.string().regex(/^[A-Z0-9-]{1,20}$/, 'Kode tool tidak valid') });
+const photo = z.string({ message: 'Foto wajib dilampirkan' }).max(4_200_000, 'Ukuran foto maksimal 3 MB')
+  .regex(/^data:image\/(jpeg|png|webp);base64,/, 'Format foto harus JPG, PNG, atau WebP');
+
 export const pageQuery = z.object({ page: z.coerce.number().int().min(1).optional(), limit: z.coerce.number().int().min(1).max(100).optional() }).passthrough();
 
 export const loginBody = z.object({ username: trimmed(50).min(1, 'Username wajib diisi'), password: z.string().min(1, 'Password wajib diisi').max(200) });
@@ -28,6 +32,7 @@ export const toolBody = z.object({
   serial_number: nullableText(80),
   condition: z.enum(['good', 'fair', 'damaged']).optional(),
   description: nullableText(2000),
+  photo,
 });
 export const toolUpdateBody = toolBody.partial();
 export const toolStatusBody = z.object({ status: z.enum(['available', 'maintenance']), reason: optText(500) });
@@ -67,7 +72,14 @@ export const staffActiveBody = z.object({ is_active: z.boolean() });
 export const qrResolveBody = z.object({ token: qrPayload, expected_type: z.enum(['tool', 'user', 'tool_master']).optional() });
 // Field selain QR (mis. used/max dari klien) diabaikan: strip (TC-SEC-07)
 export const borrowValidateBody = z.object({ tm_qr: qrPayload, user_qr: qrPayload, tool_qr: qrPayload });
-export const borrowConfirmBody = z.object({ transaction_id: z.string().uuid('transaction_id tidak valid'), notes: optText(1000) });
+// Batas kembali: isi salah satu dari duration_hours atau due_at. Bila kosong dipakai durasi awal dari Settings.
+export const borrowConfirmBody = z.object({
+  transaction_id: z.string().uuid('transaction_id tidak valid'),
+  notes: optText(1000),
+  duration_hours: z.number().int('Durasi harus bilangan bulat').min(1, 'Durasi minimal 1 jam').optional(),
+  due_at: z.string().datetime({ offset: true, message: 'Waktu batas kembali tidak valid' }).optional(),
+  photo,
+}).refine((b) => b.duration_hours === undefined || b.due_at === undefined, { message: 'Pilih durasi atau waktu batas kembali, tidak keduanya', path: ['due_at'] });
 export const borrowTokenBody = z.object({ user_qr: qrPayload });
 export const borrowActiveQuery = z.object({ user_id: z.string().uuid().optional(), tool_id: z.string().uuid().optional() });
 export const returnValidateBody = z.object({ tm_qr: qrPayload, tool_qr: qrPayload });
@@ -75,6 +87,7 @@ export const returnBody = z.object({
   transaction_id: z.string().uuid('transaction_id tidak valid'),
   condition: z.enum(['good', 'damaged'], { message: 'Kondisi wajib dipilih: good atau damaged' }),
   notes: optText(1000),
+  photo,
 });
 
 const TXN_STATUS = ['pending', 'borrowed', 'overdue', 'returned', 'returned_damaged', 'lost_open', 'lost_closed', 'cancelled'];

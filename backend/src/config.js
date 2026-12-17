@@ -48,6 +48,7 @@ export const config = {
   rateLimitPerMinute: int(env.RATE_LIMIT_PER_MINUTE, 300),
   loginRateLimitPer15Min: int(env.LOGIN_RATE_LIMIT_PER_15MIN, 30),
   schedulerEnabled: !isTest && bool(env.SCHEDULER_ENABLED, true),
+  photoDir: path.resolve(ROOT_DIR, env.PHOTO_DIR || path.join('backend', 'var', 'photos')),
   frontendDist: path.join(ROOT_DIR, 'frontend', 'dist'),
   openapiPath: path.join(ROOT_DIR, 'docs', 'openapi.yaml'),
 };

@@ -17,6 +17,8 @@ export function createApp() {
   if (config.trustProxy) app.set('trust proxy', 1);
   app.use(helmetMw);
   app.use('/api', apiLimiter);
+  // Hanya endpoint yang menerima foto yang boleh menerima body besar (foto 3 MB = 4 MB base64)
+  app.use(['/api/tools', '/api/borrow', '/api/return'], express.json({ limit: '4200kb' }));
   app.use(express.json({ limit: '200kb' }));
   app.use('/api', sessionMw);
   app.use('/api', csrfMw);

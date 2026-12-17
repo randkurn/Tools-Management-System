@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { db } from '../db/knex.js';
 import { notFound } from '../lib/errors.js';
 import { overdueMinutes } from '../lib/clock.js';
+import { transactionPhotos } from './photoService.js';
 
 export const EXPORT_MAX_ROWS = 50_000;
 
@@ -50,7 +51,7 @@ export async function getHistory(id) {
   const row = await baseQuery().where('x.id', id).first(COLS);
   if (!row) throw notFound('Transaksi');
   const lost = await db('lost_reports').where({ transaction_id: id }).first('id', 'status', 'slot_decision', 'description', 'lost_at');
-  return { ...liveOverdue(row), lost_report: lost || null };
+  return { ...liveOverdue(row), lost_report: lost || null, ...(await transactionPhotos(id)) };
 }
 
 // Cegah CSV/Excel formula injection (TC-SEC-14)

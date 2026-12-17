@@ -13,6 +13,9 @@ export function errorHandler(err, req, res, _next) {
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Body JSON tidak valid' } });
   }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, error: { code: 'PAYLOAD_TOO_LARGE', message: 'Data terlalu besar. Ukuran foto maksimal 3 MB.' } });
+  }
   if (err?.code === '23505') {
     return res.status(409).json({ success: false, error: { code: 'CONFLICT', message: 'Data sudah ada (duplikat)' } });
   }

@@ -51,12 +51,16 @@ components:
               type: string
               enum: [VALIDATION_ERROR, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED, QR_INVALID, QR_INACTIVE,
                 QR_TYPE_MISMATCH, TM_MISMATCH, USER_INACTIVE, TOOL_NOT_AVAILABLE, LIMIT_REACHED, NO_ACTIVE_TRANSACTION,
-                PENDING_EXPIRED, CONFLICT, ACCOUNT_LOCKED, RATE_LIMITED, INTERNAL_ERROR]
+                PENDING_EXPIRED, PAYLOAD_TOO_LARGE, CONFLICT, ACCOUNT_LOCKED, RATE_LIMITED, INTERNAL_ERROR]
             message: { type: string }
             details: {}
     Meta:
       type: object
       properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer }, pages: { type: integer } }
+    PhotoData:
+      type: string
+      description: 'Data URL base64 JPG/PNG/WebP, maksimal 3 MB setelah didekode. Jenis file diperiksa dari isinya.'
+      example: 'data:image/jpeg;base64,/9j/4AAQ...'
     ToolStatus: { type: string, enum: [available, pending_authorization, borrowed, overdue, lost, maintenance] }
     TxnStatus: { type: string, enum: [pending, borrowed, overdue, returned, returned_damaged, lost_open, lost_closed, cancelled] }
     Staff:
@@ -86,8 +90,10 @@ components:
         overdue_minutes: { type: integer }
     ToolInput:
       type: object
-      required: [name, category_id]
+      required: [name, category_id, photo]
+      description: 'photo wajib saat menambah tool, opsional saat mengubah.'
       properties:
+        photo: { $ref: '#/components/schemas/PhotoData' }
         name: { type: string, maxLength: 120 }
         category_id: { type: integer }
         brand: { type: string, maxLength: 80 }
@@ -204,6 +210,19 @@ paths:
       summary: 'Server-Sent Events (event tool.updated, summary.updated)'
       security: []
       responses: { '200': { description: text/event-stream } }
+  /public/tools/{code}/photo:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string, example: TL-0001 } }]
+    get:
+      tags: [Public]
+      summary: 'Foto barang yang berlaku dari tool aktif (tambahan). Foto transaksi tidak tersedia di sini.'
+      security: []
+      responses: { '200': { description: image/jpeg / image/png / image/webp }, '404': { $ref: '#/components/responses/Error' } }
+  /photos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [Tools]
+      summary: 'Isi foto barang, foto saat dipinjam, atau foto saat dikembalikan (tambahan). TM.'
+      responses: { '200': { description: image/jpeg / image/png / image/webp }, '404': { $ref: '#/components/responses/Error' } }
   /tools:
     get:
       tags: [Tools]
@@ -392,7 +411,7 @@ paths:
         required: true
         content: { application/json: { schema: { type: object, required: [tm_qr, user_qr, tool_qr], properties: { tm_qr: { type: string }, user_qr: { type: string }, tool_qr: { type: string } } } } }
       responses:
-        '200': { description: '{ transaction_id, txn_code, status: pending, expires_at, user, tool, slots, borrow_duration_hours }' }
+        '200': { description: '{ transaction_id, txn_code, status: pending, expires_at, user, tool, slots, borrow_duration_hours, max_borrow_hours }. tool berisi photo_id dan last_photo.' }
         '403': { description: TM_MISMATCH / USER_INACTIVE, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: QR_INVALID, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: TOOL_NOT_AVAILABLE, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -401,8 +420,8 @@ paths:
   /borrow:
     post:
       tags: [Borrow]
-      summary: 'Konfirmasi hold menjadi Borrowed; due_at = now + borrow_duration_hours. Pengulangan 409. TM.'
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [transaction_id], properties: { transaction_id: { type: string, format: uuid }, notes: { type: string } } } } } }
+      summary: 'Konfirmasi hold menjadi Borrowed; batas kembali dari duration_hours ATAU due_at (kosong = borrow_duration_hours), paling lama max_borrow_hours. Foto wajib. Pengulangan 409. TM.'
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [transaction_id, photo], properties: { transaction_id: { type: string, format: uuid }, duration_hours: { type: integer, minimum: 1 }, due_at: { type: string, format: date-time }, notes: { type: string }, photo: { $ref: '#/components/schemas/PhotoData' } } } } } }
       responses:
         '201': { description: '{ transaction }' }
         '404': { $ref: '#/components/responses/Error' }
@@ -427,14 +446,14 @@ paths:
       tags: [Return]
       summary: 'Scan QR TM + Tool, cari transaksi borrowed/overdue. TM.'
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [tm_qr, tool_qr], properties: { tm_qr: { type: string }, tool_qr: { type: string } } } } } }
-      responses: { '200': { description: '{ transaction, overdue_minutes }' }, '404': { description: NO_ACTIVE_TRANSACTION } }
+      responses: { '200': { description: '{ transaction (dengan borrow_photo_id), overdue_minutes }' }, '404': { description: NO_ACTIVE_TRANSACTION } }
   /return:
     post:
       tags: [Return]
-      summary: 'good → Available, damaged → Maintenance; overdue_minutes final disimpan. TM.'
+      summary: 'good → Available, damaged → Maintenance; overdue_minutes final disimpan. Foto wajib. TM.'
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [transaction_id, condition], properties: { transaction_id: { type: string, format: uuid }, condition: { type: string, enum: [good, damaged] }, notes: { type: string } } } } }
+        content: { application/json: { schema: { type: object, required: [transaction_id, condition, photo], properties: { photo: { $ref: '#/components/schemas/PhotoData' }, transaction_id: { type: string, format: uuid }, condition: { type: string, enum: [good, damaged] }, notes: { type: string } } } } }
       responses: { '200': { description: '{ transaction, tool_status }' }, '400': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
   /history:
     get:

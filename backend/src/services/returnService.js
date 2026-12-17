@@ -5,6 +5,7 @@ import { clock, overdueMinutes } from '../lib/clock.js';
 import { emitToolChange } from '../lib/events.js';
 import { resolveToken } from './qrService.js';
 import { assertTmQr } from './borrowService.js';
+import { photoTransaction, savePhoto, transactionPhotos } from './photoService.js';
 import { notifyInApp } from './notificationService.js';
 
 // POST /api/return/validate — scan QR TM dan Tool, cari transaksi aktif borrowed/overdue (FR-15)
@@ -24,12 +25,13 @@ export async function validateReturn(staff, { tm_qr, tool_qr }) {
     throw new AppError('NO_ACTIVE_TRANSACTION', `Tool ${tool.tool_code} tidak memiliki peminjaman aktif (status: ${tool.current_status})`);
   }
   const om = overdueMinutes(txn.due_at);
-  return { transaction: { ...txn, overdue_minutes: om }, overdue_minutes: om };
+  const { borrow_photo_id } = await transactionPhotos(txn.id);
+  return { transaction: { ...txn, overdue_minutes: om, borrow_photo_id }, overdue_minutes: om };
 }
 
 // POST /api/return — good -> Available, damaged -> Maintenance (FR-16); simpan overdue_minutes final (BR-04)
-export async function confirmReturn(ctx, staff, { transaction_id, condition, notes }) {
-  const out = await db.transaction(async (trx) => {
+export async function confirmReturn(ctx, staff, { transaction_id, condition, notes, photo }) {
+  const out = await photoTransaction(async (trx, saved) => {
     const now = clock.now();
     const txn = await trx('transactions').where({ id: transaction_id }).forUpdate().first();
     if (!txn) throw notFound('Transaksi');
@@ -49,12 +51,14 @@ export async function confirmReturn(ctx, staff, { transaction_id, condition, not
       .update({ current_status: damaged ? 'maintenance' : 'available', condition: damaged ? 'damaged' : trx.raw('condition'), updated_at: now })
       .returning('*');
     const user = await trx('users').where({ id: txn.user_id }).first('full_name', 'user_code');
+    const photoId = await savePhoto(trx, saved, { kind: 'return', tool_id: tool.id, transaction_id: txn.id, staff_id: staff.id, photo });
     await audit(trx, ctx, 'RETURN_COMPLETED', 'transactions', txn.id, { status: txn.status }, {
       status,
       condition,
       returned_at: now,
       overdue_minutes: om,
       tool_status: tool.current_status,
+      photo_id: photoId,
     });
     await notifyInApp(trx, {
       type: 'return',

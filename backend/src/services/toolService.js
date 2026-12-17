@@ -6,6 +6,7 @@ import { createQr, activeQr } from './qrService.js';
 import { payloadFor } from '../lib/qrToken.js';
 import { emitToolChange } from '../lib/events.js';
 import { overdueMinutes } from '../lib/clock.js';
+import { photoTransaction, savePhoto, lastConditionPhoto, deleteToolPhotos, removeFiles } from './photoService.js';
 
 const EDITABLE = ['name', 'category_id', 'brand', 'model', 'serial_number', 'condition', 'description'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -16,13 +17,16 @@ function baseQuery(q = db) {
     .leftJoin('transactions as x', function joinActive() {
       this.on('x.tool_id', 't.id').andOnIn('x.status', ACTIVE_TXN_STATUSES);
     })
-    .leftJoin('users as u', 'u.id', 'x.user_id');
+    .leftJoin('users as u', 'u.id', 'x.user_id')
+    .leftJoin('photos as p', function joinPhoto() {
+      this.on('p.tool_id', 't.id').andOnVal('p.kind', 'tool').andOnVal('p.is_active', true);
+    });
 }
 
 const LIST_COLS = [
   't.id', 't.tool_code', 't.name', 't.category_id', 'c.name as category', 't.brand', 't.model', 't.serial_number',
   't.condition', 't.current_status', 't.is_active', 't.description', 't.created_at', 't.updated_at',
-  'x.id as active_transaction_id', 'x.status as transaction_status', 'x.due_at', 'x.borrowed_at',
+  'x.id as active_transaction_id', 'x.status as transaction_status', 'x.due_at', 'x.borrowed_at', 'p.id as photo_id',
   'u.id as borrower_id', 'u.full_name as borrower_name', 'u.user_code as borrower_code', 'u.department as borrower_department',
 ];
 
@@ -54,7 +58,7 @@ export async function getTool(id) {
   if (!row) throw notFound('Tool');
   const qr = await activeQr('tool', id);
   const [{ count }] = await db('transactions').where({ tool_id: id }).count('* as count');
-  return { ...withOverdue(row), qr_payload: qr ? payloadFor(qr.qr_token) : null, qr_generated_at: qr?.generated_at ?? null, transaction_count: Number(count) };
+  return { ...withOverdue(row), qr_payload: qr ? payloadFor(qr.qr_token) : null, qr_generated_at: qr?.generated_at ?? null, transaction_count: Number(count), last_photo: await lastConditionPhoto(id) };
 }
 
 async function ensureCategory(trx, id) {
@@ -63,7 +67,7 @@ async function ensureCategory(trx, id) {
 }
 
 export async function createTool(ctx, data) {
-  return db.transaction(async (trx) => {
+  return photoTransaction(async (trx, saved) => {
     await ensureCategory(trx, data.category_id);
     if (data.serial_number) {
       const dup = await trx('tools').where({ serial_number: data.serial_number }).first('id');
@@ -74,14 +78,15 @@ export async function createTool(ctx, data) {
       .insert({ ...pick(data, EDITABLE), tool_code, created_by: ctx.actor.id })
       .returning('*');
     const qr = await createQr(trx, 'tool', tool.id);
-    await audit(trx, ctx, 'TOOL_CREATED', 'tools', tool.id, null, { ...tool, qr_id: qr.id });
+    const photo_id = await savePhoto(trx, saved, { kind: 'tool', tool_id: tool.id, staff_id: ctx.actor.id, photo: data.photo });
+    await audit(trx, ctx, 'TOOL_CREATED', 'tools', tool.id, null, { ...tool, qr_id: qr.id, photo_id });
     emitToolChange(tool);
     return tool;
   });
 }
 
 export async function updateTool(ctx, id, data) {
-  return db.transaction(async (trx) => {
+  return photoTransaction(async (trx, saved) => {
     const old = await trx('tools').where({ id }).forUpdate().first();
     if (!old) throw notFound('Tool');
     const patch = pick(data, EDITABLE);
@@ -91,7 +96,9 @@ export async function updateTool(ctx, id, data) {
       if (dup) throw conflict('Serial number sudah dipakai tool lain');
     }
     const [tool] = await trx('tools').where({ id }).update({ ...patch, updated_at: trx.fn.now() }).returning('*');
-    await audit(trx, ctx, 'TOOL_UPDATED', 'tools', id, pick(old, Object.keys(patch)), patch);
+    const changes = { ...patch };
+    if (data.photo) changes.photo_id = await savePhoto(trx, saved, { kind: 'tool', tool_id: id, staff_id: ctx.actor.id, photo: data.photo });
+    await audit(trx, ctx, 'TOOL_UPDATED', 'tools', id, pick(old, Object.keys(patch)), changes);
     emitToolChange(tool);
     return tool;
   });
@@ -99,7 +106,8 @@ export async function updateTool(ctx, id, data) {
 
 // Hapus = nonaktif bila punya histori (BR-08, A12)
 export async function deleteTool(ctx, id) {
-  return db.transaction(async (trx) => {
+  let photos = [];
+  const result = await db.transaction(async (trx) => {
     const tool = await trx('tools').where({ id }).forUpdate().first();
     if (!tool) throw notFound('Tool');
     const active = await trx('transactions').where({ tool_id: id }).whereIn('status', ACTIVE_TXN_STATUSES).first('id');
@@ -116,12 +124,15 @@ export async function deleteTool(ctx, id) {
       emitToolChange(updated);
       return { mode: 'deactivated', tool: updated };
     }
+    photos = await deleteToolPhotos(trx, id);
     await trx('qr_codes').where({ tool_id: id }).del();
     await trx('tools').where({ id }).del();
     await audit(trx, ctx, 'TOOL_DELETED', 'tools', id, tool, null);
     emitToolChange({ ...tool, current_status: 'deleted' });
     return { mode: 'deleted' };
   });
+  await removeFiles(photos);
+  return result;
 }
 
 // Ubah status manual: available <-> maintenance; lost -> available (tool ditemukan, Admin)
