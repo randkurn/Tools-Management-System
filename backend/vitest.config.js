@@ -15,6 +15,7 @@ export default defineConfig({
       LOGIN_RATE_LIMIT_PER_15MIN: '100000',
       SESSION_IDLE_MINUTES: '30',
       LOST_EMAIL_RECIPIENT: '',
+      PHOTO_ARCHIVE_DIR: '',
       PHOTO_DIR: path.join(os.tmpdir(), 'tms-test-photos'),
     },
   },

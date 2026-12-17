@@ -27,6 +27,7 @@ const LIST_COLS = [
   't.id', 't.tool_code', 't.name', 't.category_id', 'c.name as category', 't.brand', 't.model', 't.serial_number',
   't.condition', 't.current_status', 't.is_active', 't.description', 't.created_at', 't.updated_at',
   'x.id as active_transaction_id', 'x.status as transaction_status', 'x.due_at', 'x.borrowed_at', 'p.id as photo_id',
+  db.raw("(SELECT l.id FROM photos l WHERE l.tool_id = t.id AND l.kind <> 'tool' AND l.purged_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS last_photo_id"),
   'u.id as borrower_id', 'u.full_name as borrower_name', 'u.user_code as borrower_code', 'u.department as borrower_department',
 ];
 
@@ -34,7 +35,7 @@ function withOverdue(r) {
   return { ...r, overdue_minutes: r.transaction_status === 'overdue' ? overdueMinutes(r.due_at) : 0 };
 }
 
-export function applyToolFilters(qb, { q, category, status, include_inactive }) {
+export function applyToolFilters(qb, { q, category, status, include_inactive, photo }) {
   if (!include_inactive) qb.where('t.is_active', true);
   if (q) {
     const like = `%${q}%`;
@@ -43,6 +44,7 @@ export function applyToolFilters(qb, { q, category, status, include_inactive }) 
   }
   if (category) qb.where('t.category_id', category);
   if (status) qb.where('t.current_status', status);
+  if (photo === 'missing') qb.whereNull('p.id');
   return qb;
 }
 

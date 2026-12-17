@@ -8,6 +8,7 @@ export const uuidParam = z.object({ id: z.string().uuid('ID tidak valid') });
 export const qrPayload = z.string().trim().min(1, 'QR wajib dipindai').max(200);
 const dateStr = z.preprocess((v) => (v === '' ? undefined : v), z.string().datetime({ offset: true }).or(z.string().date()).optional());
 
+export const archiveParam = z.object({ name: z.string().max(60) });
 export const toolCodeParam = z.object({ code: z.string().regex(/^[A-Z0-9-]{1,20}$/, 'Kode tool tidak valid') });
 const photo = z.string({ message: 'Foto wajib dilampirkan' }).max(4_200_000, 'Ukuran foto maksimal 3 MB')
   .regex(/^data:image\/(jpeg|png|webp);base64,/, 'Format foto harus JPG, PNG, atau WebP');
@@ -22,7 +23,7 @@ export const dashboardQuery = z.object({
   category: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().optional()),
   status: z.preprocess((v) => (v === '' ? undefined : v), z.enum(TOOL_STATUS).optional()),
 });
-export const toolListQuery = dashboardQuery.extend({ include_inactive: z.preprocess((v) => v === 'true' || v === '1', z.boolean()).optional() }).passthrough();
+export const toolListQuery = dashboardQuery.extend({ photo: z.enum(['missing']).optional(), include_inactive: z.preprocess((v) => v === 'true' || v === '1', z.boolean()).optional() }).passthrough();
 
 export const toolBody = z.object({
   name: trimmed(120).min(1, 'Nama tool wajib diisi'),

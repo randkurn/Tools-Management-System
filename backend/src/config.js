@@ -49,6 +49,10 @@ export const config = {
   loginRateLimitPer15Min: int(env.LOGIN_RATE_LIMIT_PER_15MIN, 30),
   schedulerEnabled: !isTest && bool(env.SCHEDULER_ENABLED, true),
   photoDir: path.resolve(ROOT_DIR, env.PHOTO_DIR || path.join('backend', 'var', 'photos')),
+  // Arahkan ke folder Google Drive for Desktop atau disk lain supaya arsip tidak memakan disk server
+  photoArchiveDir: path.resolve(ROOT_DIR, env.PHOTO_ARCHIVE_DIR || path.join('backend', 'var', 'photo-archive')),
+  photoArchiveCustom: !!env.PHOTO_ARCHIVE_DIR,
+  rootDir: ROOT_DIR,
   frontendDist: path.join(ROOT_DIR, 'frontend', 'dist'),
   openapiPath: path.join(ROOT_DIR, 'docs', 'openapi.yaml'),
 };

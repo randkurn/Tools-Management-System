@@ -33,6 +33,10 @@ r.get('/public/tools/:code/photo', photoLimiter, v({ params: S.toolCodeParam }),
 
 // Foto (barang, saat dipinjam, saat dikembalikan)
 r.get('/photos/:id', photoLimiter, staffOnly, v(id), photos.get);
+r.get('/photo-storage', adminOnly, photos.storage);
+r.post('/photo-storage/run', adminOnly, photos.runMaintenance);
+r.get('/photo-storage/archives/:name', adminOnly, v({ params: S.archiveParam }), photos.downloadArchive);
+r.delete('/photo-storage/archives/:name', adminOnly, v({ params: S.archiveParam }), photos.removeArchive);
 
 // Tools & categories
 r.get('/tools', staffOnly, v({ query: S.toolListQuery }), tools.list);

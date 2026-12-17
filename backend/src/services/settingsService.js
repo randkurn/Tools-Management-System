@@ -12,6 +12,7 @@ function cast(row) {
 const RULES = {
   borrow_duration_hours: { min: 1, max: 720 },
   max_borrow_hours: { min: 1, max: 8760 },
+  photo_retention_months: { min: 0, max: 120 },
   max_active_tools: { min: 1, max: 50 },
   pending_timeout_minutes: { min: 1, max: 60 },
   overdue_check_interval_min: { min: 1, max: 60 },

@@ -223,6 +223,14 @@ paths:
       tags: [Tools]
       summary: 'Isi foto barang, foto saat dipinjam, atau foto saat dikembalikan (tambahan). TM.'
       responses: { '200': { description: image/jpeg / image/png / image/webp }, '404': { $ref: '#/components/responses/Error' } }
+  /photo-storage:
+    get: { tags: [Settings], summary: 'Pemakaian ruang foto, aturan, dan daftar arsip (tambahan). Admin.', responses: { '200': { description: '{ kinds, expired, retention_months, archives[], disk, last_run }' } } }
+  /photo-storage/run:
+    post: { tags: [Settings], summary: 'Arsipkan bulan yang sudah selesai, lalu hapus foto lama yang sudah diarsipkan (tambahan). Admin.', responses: { '200': { description: '{ archives[], purged }' }, '409': { $ref: '#/components/responses/Error' } } }
+  /photo-storage/archives/{name}:
+    parameters: [{ name: name, in: path, required: true, schema: { type: string, example: tms-foto-2026-11.zip } }]
+    get: { tags: [Settings], summary: 'Unduh arsip ZIP (tambahan). Admin.', responses: { '200': { description: application/zip }, '404': { $ref: '#/components/responses/Error' } } }
+    delete: { tags: [Settings], summary: 'Hapus arsip dari server; 409 bila folder arsip diatur lewat PHOTO_ARCHIVE_DIR (tambahan). Admin.', responses: { '204': { $ref: '#/components/responses/NoContent' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } } }
   /tools:
     get:
       tags: [Tools]
