@@ -7,6 +7,7 @@ import { Alert, Button, Field, Input, PageHeader, Panel, Select, Spinner, useToa
 
 const GROUPS = [
   ['Peminjaman', ['borrow_duration_hours', 'max_borrow_hours', 'max_active_tools', 'pending_timeout_minutes', 'overdue_check_interval_min']],
+  ['Foto', ['photo_retention_months']],
   ['Home publik', ['public_borrower_info']],
   ['Email', ['lost_email_recipient', 'email_overdue_enabled', 'overdue_email_recipient', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_from']],
   ['Keamanan login', ['login_max_attempts', 'login_lock_minutes']],
@@ -14,7 +15,7 @@ const GROUPS = [
 ];
 const LABEL = {
   borrow_duration_hours: 'Durasi pinjam awal (jam)', max_borrow_hours: 'Durasi pinjam terlama (jam)', max_active_tools: 'Maksimal tool aktif per user', pending_timeout_minutes: 'Hold pending (menit)',
-  overdue_check_interval_min: 'Interval cek overdue (menit)', public_borrower_info: 'Info peminjam di Home publik',
+  photo_retention_months: 'Hapus foto lama setelah (bulan)', overdue_check_interval_min: 'Interval cek overdue (menit)', public_borrower_info: 'Info peminjam di Home publik',
   lost_email_recipient: 'Penerima email kehilangan', email_overdue_enabled: 'Email overdue', overdue_email_recipient: 'Penerima salinan email overdue',
   smtp_host: 'SMTP host', smtp_port: 'SMTP port', smtp_user: 'SMTP user', smtp_from: 'Alamat pengirim',
   login_max_attempts: 'Batas gagal login', login_lock_minutes: 'Lama kunci (menit)', whatsapp_enabled: 'Notifikasi WhatsApp',

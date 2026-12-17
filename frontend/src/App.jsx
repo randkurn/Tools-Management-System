@@ -5,6 +5,7 @@ import { Spinner } from './components/ui.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ToolsPage from './pages/ToolsPage.jsx';
+import GalleryPage from './pages/GalleryPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import BorrowPage from './pages/management/BorrowPage.jsx';
@@ -19,6 +20,7 @@ import StaffPage from './pages/management/StaffPage.jsx';
 import SettingsPage from './pages/management/SettingsPage.jsx';
 import AuditPage from './pages/management/AuditPage.jsx';
 import EmailPage from './pages/management/EmailPage.jsx';
+import PhotoStoragePage from './pages/management/PhotoStoragePage.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 function ToLogin() {
@@ -48,6 +50,7 @@ export default function App() {
       <Route element={<AppShell />}>
         <Route path="/" element={<HomePage embedded />} />
         <Route path="/tools" element={<ToolsPage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/management" element={<Navigate to="/management/borrow" replace />} />
@@ -63,6 +66,7 @@ export default function App() {
         <Route path="/management/settings" element={<RequireAdmin><SettingsPage /></RequireAdmin>} />
         <Route path="/management/audit" element={<RequireAdmin><AuditPage /></RequireAdmin>} />
         <Route path="/management/email" element={<RequireAdmin><EmailPage /></RequireAdmin>} />
+        <Route path="/management/photo-storage" element={<RequireAdmin><PhotoStoragePage /></RequireAdmin>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -14,8 +14,8 @@ export function PhotoView({ src, alt, title, caption, empty = 'Belum ada foto' }
           <img src={src} alt={alt} loading="lazy" className="aspect-[4/3] w-full object-contain" />
         </button>
       ) : (
-        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 border border-dashed border-line-strong text-[13px] text-ink-3">
-          <Ico as={ImageOff} size={20} />{empty}
+        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 border border-dashed border-line-strong px-2 text-center text-[13px] text-ink-3">
+          <Ico as={ImageOff} size={20} /><span className="max-w-full break-words">{empty}</span>
         </div>
       )}
       {caption && <figcaption className="text-[12px] text-ink-3">{caption}</figcaption>}

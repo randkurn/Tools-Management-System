@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid, Package, Users, History, ScanLine, Undo2, AlarmClock, CircleSlash, QrCode, FileBarChart, Bell,
-  UserRound, ShieldCheck, Settings2, ScrollText, Mail, LogOut, Menu, X,
+  UserRound, ShieldCheck, Settings2, ScrollText, Mail, Images, HardDrive, LogOut, Menu, X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { get } from '../api/client.js';
@@ -12,6 +12,7 @@ import { Ico, IconButton } from './ui.jsx';
 const MAIN = [
   { to: '/', label: 'Home', icon: LayoutGrid, end: true },
   { to: '/tools', label: 'Tool Database', icon: Package },
+  { to: '/gallery', label: 'Galeri foto', icon: Images },
   { to: '/users', label: 'User Database', icon: Users },
   { to: '/history', label: 'History', icon: History },
 ];
@@ -28,6 +29,7 @@ const MGMT = [
 const ADMIN = [
   { to: '/management/staff', label: 'Akun staf', icon: ShieldCheck },
   { to: '/management/settings', label: 'Settings', icon: Settings2 },
+  { to: '/management/photo-storage', label: 'Penyimpanan foto', icon: HardDrive },
   { to: '/management/audit', label: 'Audit log', icon: ScrollText },
   { to: '/management/email', label: 'Antrean email', icon: Mail },
 ];

@@ -37,3 +37,12 @@ export function nowWibInput() {
 }
 export const wibDateToIsoStart = (v) => (v ? new Date(`${v}T00:00:00+07:00`).toISOString() : undefined);
 export const wibDateToIsoEnd = (v) => (v ? new Date(`${v}T23:59:59+07:00`).toISOString() : undefined);
+
+export function fmtBytes(n) {
+  if (!n) return '0 KB';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+  return `${v.toLocaleString('id-ID', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${units[i]}`;
+}

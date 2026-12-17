@@ -32,8 +32,8 @@ function Detail({ id, onClose }) {
             ['Catatan', h.notes || '–'],
           ]} />
           <div className="grid grid-cols-2 gap-4">
-            <PhotoView title="Saat dipinjam" alt={`${h.tool_code} saat dipinjam`} src={photoUrl(h.borrow_photo_id)} empty="Tidak ada foto" />
-            <PhotoView title="Saat dikembalikan" alt={`${h.tool_code} saat dikembalikan`} src={photoUrl(h.return_photo_id)} empty={h.returned_at ? 'Tidak ada foto' : 'Belum dikembalikan'} />
+            <PhotoView title="Saat dipinjam" alt={`${h.tool_code} saat dipinjam`} src={photoUrl(h.borrow_photo_id)} empty={h.borrow_photo_archive ? `Ada di arsip ${h.borrow_photo_archive}` : 'Tidak ada foto'} />
+            <PhotoView title="Saat dikembalikan" alt={`${h.tool_code} saat dikembalikan`} src={photoUrl(h.return_photo_id)} empty={h.return_photo_archive ? `Ada di arsip ${h.return_photo_archive}` : h.returned_at ? 'Tidak ada foto' : 'Belum dikembalikan'} />
           </div>
           {h.lost_report && <Alert tone="warn" title="Terkait laporan kehilangan">{h.lost_report.description}</Alert>}
           <p className="text-[12px] text-ink-3">Histori hanya dapat dibaca. Tidak ada peran yang dapat menghapus histori.</p>
