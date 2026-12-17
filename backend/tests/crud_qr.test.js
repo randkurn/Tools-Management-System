@@ -123,6 +123,27 @@ describe('CRUD dan QR', () => {
     expect((await admin.put(`/api/staff/${adminRow.id}`, { role: 'TOOL_MASTER' })).status).toBe(409);
   });
 
+  it('Staff: edit profil, reset password, dan buka kunci tersimpan serta tercatat di audit tanpa password', async () => {
+    const id = tmRow.id;
+    const audits = () => owner('audit_logs').where({ action: 'STAFF_UPDATED', entity_id: String(id) }).orderBy('id');
+
+    const edit = await admin.put(`/api/staff/${id}`, { full_name: 'Nama Baru' });
+    expect(edit.status).toBe(200);
+    expect(edit.body.data.full_name).toBe('Nama Baru');
+
+    await owner('tool_masters').where({ id }).update({ failed_attempts: 5, locked_until: new Date(Date.now() + 600000) });
+    expect((await admin.put(`/api/staff/${id}`, { unlock: true })).status).toBe(200);
+    expect(await owner('tool_masters').where({ id }).first('failed_attempts', 'locked_until')).toEqual({ failed_attempts: 0, locked_until: null });
+
+    expect((await admin.put(`/api/staff/${id}`, { password: 'Password-Reset-99' })).status).toBe(200);
+
+    const rows = await audits();
+    expect(rows).toHaveLength(3);
+    expect(rows[0].new_value).toEqual({ full_name: 'Nama Baru' });
+    expect(rows[2].new_value.password).toBe('(diubah)');
+    expect(JSON.stringify(rows)).not.toMatch(/Password-Reset-99|argon2/);
+  });
+
   it('borrowing-limit dihitung dari database', async () => {
     const u = await makeUser(tm);
     const t = await makeTool(tm);

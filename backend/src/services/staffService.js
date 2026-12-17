@@ -78,8 +78,7 @@ export async function updateStaff(ctx, id, data) {
       patch.failed_attempts = 0;
       patch.locked_until = null;
     }
-    patch.updated_at = trx.fn.now();
-    await trx('tool_masters').where({ id }).update(patch);
+    await trx('tool_masters').where({ id }).update({ ...patch, updated_at: trx.fn.now() });
     const safe = { ...patch };
     delete safe.password_hash;
     if (data.password) safe.password = '(diubah)';
