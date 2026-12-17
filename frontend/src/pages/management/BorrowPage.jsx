@@ -4,7 +4,11 @@ import { post, del } from '../../api/client.js';
 import { useAuth } from '../../hooks/useAuth.jsx';
 import { useNow } from '../../hooks/useNow.js';
 import { fmtDateTime } from '../../lib/format.js';
+import { computeDue } from '../../lib/due.js';
+import { photoUrl } from '../../lib/photo.js';
 import { feedbackFail, feedbackOk } from '../../lib/feedback.js';
+import { DueField, defaultDue } from '../../components/DueField.jsx';
+import { PhotoInput, PhotoView } from '../../components/Photo.jsx';
 import { Scanner } from '../../components/Scanner.jsx';
 import { Stepper, ResultCard } from '../../components/Stepper.jsx';
 import { AssetCode, Button, Dl, Field, Input, PageHeader, Panel, StatusBadge } from '../../components/ui.jsx';
@@ -46,16 +50,20 @@ export default function BorrowPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState(null);
+  const [due, setDue] = useState(null); // dipertahankan saat meminjamkan tool lain ke user yang sama
 
   const reset = (keepUser = false) => {
     setError(null);
     setDone(null);
     setHold(null);
     setNotes('');
+    setPhoto(null);
     if (keepUser && tmQr && borrower) { setStep(2); return; }
     setStep(0);
     setTmQr(null);
     setBorrower(null);
+    setDue(null);
   };
 
   const fail = (e) => {
@@ -83,6 +91,8 @@ export default function BorrowPage() {
       } else if (step === 2) {
         const { data } = await post('/borrow/validate', { tm_qr: tmQr, user_qr: borrower.qr, tool_qr: text });
         setHold(data);
+        setPhoto(null);
+        setDue((d) => d || defaultDue(data.borrow_duration_hours));
         setStep(3);
       }
     } catch (e) {
@@ -93,9 +103,12 @@ export default function BorrowPage() {
   };
 
   const confirm = async () => {
+    const r = computeDue(due, hold.max_borrow_hours, Date.now());
+    if (r.error) { fail({ message: r.error }); return; }
+    setError(null);
     setBusy(true);
     try {
-      const { data } = await post('/borrow', { transaction_id: hold.transaction_id, notes: notes || undefined });
+      const { data } = await post('/borrow', { transaction_id: hold.transaction_id, notes: notes || undefined, photo, ...r.body });
       feedbackOk();
       setBorrower((b) => ({ ...b, info: { ...b.info, used: hold.slots.used, remaining: hold.slots.remaining, allowed: hold.slots.remaining > 0 } }));
       setDone(data.transaction);
@@ -154,16 +167,22 @@ export default function BorrowPage() {
                     ['Tool', <span key="t"><AssetCode code={hold.tool.tool_code} /> {hold.tool.name}</span>],
                     ['Peminjam', `${hold.user.full_name} (${hold.user.user_code}) · ${hold.user.department}`],
                     ['Slot setelah pinjam', <SlotMeter key="s" used={hold.slots.used} max={hold.slots.max} />],
-                    ['Durasi', `${hold.borrow_duration_hours} jam`],
-                    ['Perkiraan batas kembali', fmtDateTime(Date.now() + hold.borrow_duration_hours * 3_600_000)],
                   ]} />
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <PhotoView title="Foto barang" alt={`Foto barang ${hold.tool.tool_code}`} src={photoUrl(hold.tool.photo_id)} />
+                    <PhotoView title="Kondisi terakhir" alt={`Kondisi terakhir ${hold.tool.tool_code}`} src={photoUrl(hold.tool.last_photo?.id)}
+                      caption={hold.tool.last_photo && `${hold.tool.last_photo.kind === 'return' ? 'Saat dikembalikan' : 'Saat dipinjam'} ${hold.tool.last_photo.user_name}, ${fmtDateTime(hold.tool.last_photo.created_at)}`} />
+                  </div>
+                  <PhotoInput label="Foto kondisi saat dipinjam" value={photo} onChange={setPhoto} hint="Wajib. Pastikan seluruh alat terlihat jelas." />
+                  {due && <DueField value={due} onChange={setDue} maxHours={hold.max_borrow_hours} />}
                   <Field label="Catatan (opsional)">
                     <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Mis. untuk perbaikan conveyor lini 2" />
                   </Field>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="primary" size="lg" icon={Check} loading={busy} onClick={confirm}>Konfirmasi peminjaman</Button>
+                    <Button variant="primary" size="lg" icon={Check} loading={busy} disabled={!photo || !due || !!computeDue(due, hold.max_borrow_hours, Date.now()).error} onClick={confirm}>Konfirmasi peminjaman</Button>
                     <Button size="lg" icon={X} onClick={cancel} disabled={busy}>Batal</Button>
                   </div>
+                  {!photo && <p className="text-[13px] text-ink-3">Lampirkan foto kondisi alat sebelum konfirmasi.</p>}
                 </div>
               )}
 

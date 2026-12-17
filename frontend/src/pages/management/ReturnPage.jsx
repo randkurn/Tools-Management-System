@@ -3,7 +3,9 @@ import { Check, RotateCcw, ThumbsUp, Wrench } from 'lucide-react';
 import { post } from '../../api/client.js';
 import { useAuth } from '../../hooks/useAuth.jsx';
 import { fmtDateTime, fmtDurationLong } from '../../lib/format.js';
+import { photoUrl } from '../../lib/photo.js';
 import { feedbackFail, feedbackOk } from '../../lib/feedback.js';
+import { PhotoInput, PhotoView } from '../../components/Photo.jsx';
 import { Scanner } from '../../components/Scanner.jsx';
 import { Stepper, ResultCard } from '../../components/Stepper.jsx';
 import { AssetCode, Button, Dl, Field, Ico, Input, PageHeader, Panel, TxnBadge } from '../../components/ui.jsx';
@@ -15,6 +17,7 @@ export default function ReturnPage() {
   const [txn, setTxn] = useState(null);
   const [condition, setCondition] = useState('');
   const [notes, setNotes] = useState('');
+  const [photo, setPhoto] = useState(null);
   const [done, setDone] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -24,6 +27,7 @@ export default function ReturnPage() {
     setTxn(null);
     setCondition('');
     setNotes('');
+    setPhoto(null);
     setDone(null);
     if (keepTm && tmQr) setStep(1);
     else { setStep(0); setTmQr(null); }
@@ -54,7 +58,7 @@ export default function ReturnPage() {
   const confirm = async () => {
     setBusy(true);
     try {
-      const { data } = await post('/return', { transaction_id: txn.id, condition, notes: notes || undefined });
+      const { data } = await post('/return', { transaction_id: txn.id, condition, notes: notes || undefined, photo });
       feedbackOk();
       setDone({ ...data, txn });
       setStep(3);
@@ -70,12 +74,12 @@ export default function ReturnPage() {
   const steps = [
     { label: 'QR Tool Master', state: st(0), detail: tmQr ? me.full_name : null },
     { label: 'QR Tool', state: st(1), detail: txn?.tool_code },
-    { label: 'Cek kondisi', state: step >= 3 ? 'done' : step === 2 ? 'current' : 'todo', detail: condition ? (condition === 'good' ? 'Baik' : 'Rusak') : null },
+    { label: 'Cek kondisi dan foto', state: step >= 3 ? 'done' : step === 2 ? 'current' : 'todo', detail: condition ? (condition === 'good' ? 'Baik' : 'Rusak') : null },
   ];
 
   return (
     <>
-      <PageHeader title="Pengembalian" sub="Scan QR Tool Master dan QR tool, periksa fisik alat, pilih kondisi, lalu konfirmasi." />
+      <PageHeader title="Pengembalian" sub="Scan QR Tool Master dan QR tool, periksa fisik alat, pilih kondisi, ambil foto, lalu konfirmasi." />
       <div className="flex flex-col gap-5">
         <Stepper steps={steps} />
         <Panel title={step === 0 ? 'Scan QR Tool Master Anda' : step === 1 ? 'Scan QR tool yang dikembalikan' : step === 2 ? 'Periksa kondisi alat' : 'Pengembalian tercatat'}>
@@ -95,6 +99,9 @@ export default function ReturnPage() {
                   ['Dipinjam', `${fmtDateTime(txn.borrowed_at)} oleh ${txn.authorized_by_name}`],
                   ['Batas kembali', fmtDateTime(txn.due_at)],
                 ]} />
+                <div className="max-w-sm">
+                  <PhotoView title="Foto saat dipinjam" alt={`Foto ${txn.tool_code} saat dipinjam`} src={photoUrl(txn.borrow_photo_id)} empty="Tidak ada foto saat dipinjam" caption="Bandingkan dengan kondisi alat sekarang" />
+                </div>
                 <fieldset>
                   <legend className="mb-2 text-[13px] font-medium text-ink-2">Kondisi alat <span className="text-danger-ink">*</span></legend>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -112,14 +119,15 @@ export default function ReturnPage() {
                     ))}
                   </div>
                 </fieldset>
+                <PhotoInput label="Foto kondisi saat dikembalikan" value={photo} onChange={setPhoto} hint="Wajib, baik alat dalam kondisi baik maupun rusak." />
                 <Field label={condition === 'damaged' ? 'Keterangan kerusakan' : 'Catatan (opsional)'}>
                   <Input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder={condition === 'damaged' ? 'Mis. kabel probe putus' : ''} />
                 </Field>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" size="lg" icon={Check} disabled={!condition} loading={busy} onClick={confirm}>Konfirmasi pengembalian</Button>
+                  <Button variant="primary" size="lg" icon={Check} disabled={!condition || !photo} loading={busy} onClick={confirm}>Konfirmasi pengembalian</Button>
                   <Button size="lg" onClick={() => reset(true)} disabled={busy}>Batal</Button>
                 </div>
-                {!condition && <p className="text-[13px] text-ink-3">Pilih kondisi alat sebelum konfirmasi.</p>}
+                {(!condition || !photo) && <p className="text-[13px] text-ink-3">{!condition && !photo ? 'Pilih kondisi alat dan lampirkan foto' : !condition ? 'Pilih kondisi alat' : 'Lampirkan foto kondisi alat'} sebelum konfirmasi.</p>}
               </div>
             )}
 

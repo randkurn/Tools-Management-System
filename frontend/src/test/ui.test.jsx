@@ -4,6 +4,7 @@ import { StatusBadge } from '../components/ui.jsx';
 import { Scanner } from '../components/Scanner.jsx';
 import { fmtDuration, fmtDurationLong, wibInputToIso, wibDateToIsoStart } from '../lib/format.js';
 import { TOOL_STATUS } from '../lib/status.js';
+import { computeDue, defaultDue } from '../lib/due.js';
 
 describe('Status tool: warna selalu disertai ikon dan teks (Bab 7.5)', () => {
   it.each(Object.keys(TOOL_STATUS))('%s punya label dan ikon', (s) => {
@@ -45,5 +46,21 @@ describe('Scanner input manual / USB keyboard-wedge', () => {
     const input = screen.getByPlaceholderText('Scan');
     fireEvent.submit(input.closest('form'));
     expect(onScan).not.toHaveBeenCalled();
+  });
+});
+
+describe('Batas kembali saat peminjaman', () => {
+  const now = Date.parse('2026-12-17T02:00:00Z'); // 09:00 WIB
+  it('durasi hari dan jam', () => {
+    expect(defaultDue(24)).toMatchObject({ amount: '1', unit: 'day' });
+    expect(defaultDue(12)).toMatchObject({ amount: '12', unit: 'hour' });
+    expect(computeDue({ mode: 'duration', amount: '3', unit: 'day' }, 720, now)).toEqual({ dueAt: now + 72 * 3_600_000, body: { duration_hours: 72 } });
+    expect(computeDue({ mode: 'duration', amount: '31', unit: 'day' }, 720, now).error).toMatch(/maksimal 30 hari/);
+    expect(computeDue({ mode: 'duration', amount: '', unit: 'day' }, 720, now).error).toBeTruthy();
+  });
+  it('sampai waktu tertentu dibaca sebagai WIB', () => {
+    expect(computeDue({ mode: 'until', until: '2026-12-18T16:30' }, 720, now).body).toEqual({ due_at: '2026-12-18T09:30:00.000Z' });
+    expect(computeDue({ mode: 'until', until: '2026-12-17T08:59' }, 720, now).error).toMatch(/setelah waktu sekarang/);
+    expect(computeDue({ mode: 'until', until: '2027-02-01T08:00' }, 720, now).error).toMatch(/paling lama/);
   });
 });

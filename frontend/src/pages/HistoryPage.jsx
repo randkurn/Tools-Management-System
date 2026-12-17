@@ -3,6 +3,8 @@ import { Download, Search, X } from 'lucide-react';
 import { get, download } from '../api/client.js';
 import { useFetch, useDebounced } from '../hooks/useFetch.js';
 import { fmtDateTime, fmtDurationLong, fmtDuration, wibDateToIsoStart, wibDateToIsoEnd } from '../lib/format.js';
+import { photoUrl } from '../lib/photo.js';
+import { PhotoView } from '../components/Photo.jsx';
 import { TXN_STATUS } from '../lib/status.js';
 import { Alert, AssetCode, Button, Dl, Drawer, Empty, Field, Ico, Input, PageHeader, Pagination, Select, Spinner, Table, Td, Tr, TxnBadge, useToast } from '../components/ui.jsx';
 
@@ -29,6 +31,10 @@ function Detail({ id, onClose }) {
             ['Terlambat', h.overdue_minutes ? fmtDurationLong(h.overdue_minutes) : 'Tidak'],
             ['Catatan', h.notes || '–'],
           ]} />
+          <div className="grid grid-cols-2 gap-4">
+            <PhotoView title="Saat dipinjam" alt={`${h.tool_code} saat dipinjam`} src={photoUrl(h.borrow_photo_id)} empty="Tidak ada foto" />
+            <PhotoView title="Saat dikembalikan" alt={`${h.tool_code} saat dikembalikan`} src={photoUrl(h.return_photo_id)} empty={h.returned_at ? 'Tidak ada foto' : 'Belum dikembalikan'} />
+          </div>
           {h.lost_report && <Alert tone="warn" title="Terkait laporan kehilangan">{h.lost_report.description}</Alert>}
           <p className="text-[12px] text-ink-3">Histori hanya dapat dibaca. Tidak ada peran yang dapat menghapus histori.</p>
         </div>

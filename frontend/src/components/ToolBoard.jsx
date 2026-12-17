@@ -1,6 +1,7 @@
 import { TOOL_STATUS } from '../lib/status.js';
 import { fmtDateTime, fmtDuration } from '../lib/format.js';
 import { Ico } from './ui.jsx';
+import { PhotoThumb } from './Photo.jsx';
 
 const liveOverdue = (t, now) => (t.status === 'overdue' && t.due_at ? Math.max(0, Math.floor((now - new Date(t.due_at)) / 60000)) : 0);
 
@@ -19,8 +20,13 @@ export function ToolTag({ tool, now, onClick }) {
           <Ico as={s.Icon} size={14} />{s.label}
         </span>
       </div>
-      <p className="mt-2.5 text-[15px] font-medium leading-snug text-ink">{tool.name}</p>
-      <p className="mt-0.5 text-[13px] text-ink-3">{[tool.brand, tool.model].filter(Boolean).join(' ')}{tool.category ? ` · ${tool.category}` : ''}</p>
+      <div className="mt-2.5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[15px] font-medium leading-snug text-ink">{tool.name}</p>
+          <p className="mt-0.5 text-[13px] text-ink-3">{[[tool.brand, tool.model].filter(Boolean).join(' '), tool.category].filter(Boolean).join(' · ')}</p>
+        </div>
+        {tool.photo_url && <PhotoThumb src={tool.photo_url} size="h-12 w-16" />}
+      </div>
       {(tool.status === 'borrowed' || tool.status === 'overdue') && (
         <div className="mt-auto pt-3 text-[13px]">
           <p className="text-ink-2 truncate">{tool.borrower?.name ? <>{tool.borrower.name}{tool.borrower.department ? <span className="text-ink-3"> · {tool.borrower.department}</span> : null}</> : 'Sedang dipinjam'}</p>

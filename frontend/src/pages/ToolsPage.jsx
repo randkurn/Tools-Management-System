@@ -9,6 +9,8 @@ import {
   Alert, AssetCode, Button, Dialog, Dl, Drawer, Empty, Field, Ico, Input, PageHeader, Pagination, Select, Spinner,
   StatusBadge, Table, Tabs, Td, Textarea, Tr, TxnBadge, useToast,
 } from '../components/ui.jsx';
+import { PhotoInput, PhotoThumb, PhotoView } from '../components/Photo.jsx';
+import { photoUrl } from '../lib/photo.js';
 import { QrImage } from '../components/QrImage.jsx';
 
 const EMPTY = { name: '', category_id: '', brand: '', model: '', serial_number: '', condition: 'good', description: '' };
@@ -16,11 +18,13 @@ const EMPTY = { name: '', category_id: '', brand: '', model: '', serial_number: 
 function ToolForm({ open, onClose, tool, categories, onSaved }) {
   const toast = useToast();
   const [form, setForm] = useState(EMPTY);
+  const [photo, setPhoto] = useState(null);
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (open) {
       setErr(null);
+      setPhoto(null);
       setForm(tool ? { ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, tool[k] ?? ''])) } : EMPTY);
     }
   }, [open, tool]);
@@ -30,7 +34,7 @@ function ToolForm({ open, onClose, tool, categories, onSaved }) {
     setBusy(true);
     setErr(null);
     try {
-      const body = { ...form, category_id: Number(form.category_id) };
+      const body = { ...form, category_id: Number(form.category_id), photo: photo || undefined };
       const { data } = tool ? await put(`/tools/${tool.id}`, body) : await post('/tools', body);
       toast(tool ? `${data.tool_code} diperbarui` : `${data.tool_code} ditambahkan, QR dibuat otomatis`);
       onSaved(data);
@@ -60,6 +64,7 @@ function ToolForm({ open, onClose, tool, categories, onSaved }) {
         <Field label="Brand"><Input value={form.brand} onChange={set('brand')} maxLength={80} /></Field>
         <Field label="Model"><Input value={form.model} onChange={set('model')} maxLength={80} /></Field>
         <Field label="Serial number" hint="Harus unik bila diisi" className="sm:col-span-2"><Input value={form.serial_number} onChange={set('serial_number')} maxLength={80} className="font-mono" /></Field>
+        <div className="sm:col-span-2"><PhotoInput label="Foto barang" value={photo} onChange={setPhoto} current={photoUrl(tool?.photo_id)} required={!tool?.photo_id} hint="Tampil di Home publik dan saat peminjaman" /></div>
         <Field label="Deskripsi" className="sm:col-span-2"><Textarea value={form.description} onChange={set('description')} maxLength={2000} /></Field>
       </form>
     </Dialog>
@@ -184,7 +189,12 @@ function ToolDetail({ id, onClose, onChanged, categories }) {
           </div>
           {tool.transaction_status === 'overdue' && <Alert tone="danger" title={`Terlambat ${fmtDuration(tool.overdue_minutes)}`}>Dipinjam {tool.borrower_name}, batas {fmtDateTime(tool.due_at)}</Alert>}
           <Tabs value={tab} onChange={setTab} tabs={[{ value: 'info', label: 'Info' }, { value: 'qr', label: 'QR' }, { value: 'history', label: 'Histori', count: tool.transaction_count }]} />
-          {tab === 'info' && (
+          {tab === 'info' && (<>
+            <div className="grid grid-cols-2 gap-4">
+              <PhotoView title="Foto barang" alt={`Foto barang ${tool.tool_code}`} src={photoUrl(tool.photo_id)} empty="Belum ada, tambah lewat Edit" />
+              <PhotoView title="Kondisi terakhir" alt={`Kondisi terakhir ${tool.tool_code}`} src={photoUrl(tool.last_photo?.id)}
+                caption={tool.last_photo && `${tool.last_photo.kind === 'borrow' ? 'Saat dipinjam' : tool.last_photo.return_condition === 'damaged' ? 'Dikembalikan rusak' : 'Dikembalikan baik'}, ${tool.last_photo.user_name}, ${fmtDateTime(tool.last_photo.created_at)}`} />
+            </div>
             <Dl items={[
               ['Kategori', tool.category],
               ['Brand / model', [tool.brand, tool.model].filter(Boolean).join(' / ') || '–'],
@@ -195,7 +205,7 @@ function ToolDetail({ id, onClose, onChanged, categories }) {
               ['Deskripsi', tool.description || '–'],
               ['Ditambahkan', fmtDateTime(tool.created_at)],
             ]} />
-          )}
+          </>)}
           {tab === 'qr' && (
             <div className="flex flex-col gap-4">
               <QrImage src={`/api/tools/${tool.id}/qr`} code={tool.tool_code} name={tool.name} version={tool.qr_generated_at} />
@@ -300,10 +310,11 @@ export default function ToolsPage() {
         </div>
         {error && <div className="p-3"><Alert tone="danger" title="Gagal memuat">{error.message}</Alert></div>}
         {loading && !data ? <Spinner /> : data?.length === 0 ? <div className="p-4"><Empty title="Tidak ada tool">Tambah tool baru atau ubah filter.</Empty></div> : data && (
-          <Table head={['Kode', 'Nama', 'Kategori', 'Brand / model', 'Status', 'Peminjam', { label: 'Batas / terlambat', right: true }]}>
+          <Table head={['Kode', 'Foto', 'Nama', 'Kategori', 'Brand / model', 'Status', 'Peminjam', { label: 'Batas / terlambat', right: true }]}>
             {data.map((t) => (
               <Tr key={t.id} onClick={() => setSelected(t.id)} active={selected === t.id}>
                 <Td><AssetCode code={t.tool_code} /></Td>
+                <Td><PhotoThumb src={photoUrl(t.photo_id)} /></Td>
                 <Td className="font-medium">{t.name}{!t.is_active && <span className="ml-2 text-[12px] font-normal text-ink-3">nonaktif</span>}</Td>
                 <Td className="text-ink-2">{t.category}</Td>
                 <Td className="text-ink-2">{[t.brand, t.model].filter(Boolean).join(' ') || '–'}</Td>
