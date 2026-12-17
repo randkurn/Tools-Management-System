@@ -1,8 +1,8 @@
 # Test Report
 
-Dibuat otomatis oleh `npm run test:report` pada 17/12/2026, 09.53.22 WIB.
+Dibuat otomatis oleh `npm run test:report` pada 17/12/2026, 11.36.06 WIB.
 
-Ringkasan: **122 dari 122 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
+Ringkasan: **131 dari 131 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
 
 Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server nyata. Konfigurasi = diverifikasi saat deploy.
 
@@ -254,6 +254,15 @@ Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server n
 | `backend/tests/overdue_lost.test.js` | TC-LST-07 Transisi pengadaan tidak valid (Pending → Received): 400; alur lengkap INT-04 | Lulus |
 | `backend/tests/overdue_lost.test.js` | Tool Lost dipulihkan ke Available hanya oleh Admin setelah slot diputuskan | Lulus |
 | `backend/tests/overdue_lost.test.js` | Laporan overdue dan lost (FR-33) | Lulus |
+| `backend/tests/photo_archive.test.js` | Foto di atas 6 bulan diarsipkan lalu dihapus; histori menunjuk ke arsip | Lulus |
+| `backend/tests/photo_archive.test.js` | Tidak pernah dihapus: foto barang berlaku, kondisi terakhir, dan foto pinjaman aktif | Lulus |
+| `backend/tests/photo_archive.test.js` | Foto barang yang sudah diganti ikut dihapus setelah lama | Lulus |
+| `backend/tests/photo_archive.test.js` | Bila arsip gagal dibuat, tidak ada foto yang dihapus | Lulus |
+| `backend/tests/photo_archive.test.js` | Retensi 0 mematikan penghapusan; bulan berjalan belum diarsipkan | Lulus |
+| `backend/tests/photo_archive.test.js` | Foto yang terlambat masuk mendapat arsip baru, arsip lama tidak ditimpa | Lulus |
+| `backend/tests/photo_archive.test.js` | Pelindung foto transaksi tetap berlaku selain penanda arsip | Lulus |
+| `backend/tests/photo_archive.test.js` | Halaman penyimpanan hanya untuk Admin: info, jalankan, unduh, hapus | Lulus |
+| `backend/tests/photo_archive.test.js` | Galeri: daftar tool memuat foto terakhir dan bisa disaring yang belum punya foto | Lulus |
 | `backend/tests/photo_due.test.js` | Tool baru wajib punya foto; foto bisa diganti dan yang lama tetap tersimpan | Lulus |
 | `backend/tests/photo_due.test.js` | Peminjaman tanpa foto ditolak dan hold tetap bisa dikonfirmasi | Lulus |
 | `backend/tests/photo_due.test.js` | Pengembalian kondisi good tanpa foto ditolak, data tidak berubah | Lulus |

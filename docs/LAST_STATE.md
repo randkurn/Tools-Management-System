@@ -8,7 +8,8 @@ Terakhir diperbarui: 17 Desember 2026.
 - Backend: 12 tabel + session, constraint dan index Bab 4.4, service layer dengan row lock, scheduler overdue (advisory lock + catch-up), email queue retry 3x, audit append-only.
 - Frontend: Home publik real-time (SSE + fallback polling), Login, Tool DB, User DB, History, Management (Peminjaman, Pengembalian, Overdue, Lost & pengadaan, QR Generator, Laporan, Notifikasi, Profil, Akun staf, Settings, Audit log, Antrean email).
 - Foto barang, foto saat dipinjam, dan foto saat dikembalikan (D21); batas kembali dipilih saat peminjaman (D22).
-- Test: 122 test otomatis lulus (`docs/TEST_REPORT.md`). Backup/restore diverifikasi manual di dev.
+- Galeri foto, arsip bulanan, dan penghapusan foto di atas 6 bulan (D23).
+- Test: 131 test otomatis lulus (`docs/TEST_REPORT.md`). Backup/restore diverifikasi manual di dev.
 - Dokumen: README, `.env.example`, `docs/openapi.yaml` (diuji mencakup semua route), DECISIONS, TEST_REPORT.
 
 ## Menjalankan

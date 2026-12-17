@@ -99,6 +99,7 @@ npm run lint
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | | Menunggu akun SMTP. Password hanya di env |
 | `LOST_EMAIL_RECIPIENT` | `pengadaan@...` | Bila kosong dipakai Settings `lost_email_recipient` |
 | `PHOTO_DIR` | `backend/var/photos` | Folder file foto, ikut dicadangkan oleh skrip backup |
+| `PHOTO_ARCHIVE_DIR` | `G:/My Drive/TMS` | Folder arsip ZIP bulanan. Kosong = `backend/var/photo-archive` |
 | `SCHEDULER_ENABLED` | `true` | Matikan bila menjalankan instance kedua |
 
 Nilai bisnis (durasi pinjam awal dan terlama, kuota, hold pending, info peminjam publik, penerima email) diubah Admin di menu Settings dan tersimpan di tabel `system_settings`.
@@ -115,13 +116,21 @@ Panduan lengkap ada di Phase 5–6 Bab 7–11. Ringkasnya untuk Ubuntu/Debian:
 6. Nginx: salin `deploy/nginx/tms.conf` ke `/etc/nginx/sites-available/tms`, aktifkan, `sudo nginx -t && sudo systemctl reload nginx`.
 7. PM2: `pm2 start deploy/ecosystem.config.cjs && pm2 save && pm2 startup`.
 8. Firewall: buka 443 (dan 80 untuk redirect) ke LAN; tutup 3000 dan 5432 dari luar localhost.
-9. Backup harian: `0 2 * * * /opt/tms/scripts/backup.sh`. Hasilnya dua file: dump database dan arsip foto. Uji restore mingguan dengan `scripts/restore.sh <file> <db_uji>`.
+9. Backup harian: `0 2 * * * /opt/tms/scripts/backup.sh`. Database disimpan sebagai dump harian; foto cukup disalin sekali ke folder `photos`. Uji restore mingguan dengan `scripts/restore.sh <file> <db_uji>`.
 
 Memperbarui versi yang sudah terpasang: `git pull`, `npm ci`, `npm run migrate`, `npm run build`, lalu restart aplikasi.
 
 Server Windows: jalankan backend dengan PM2 (`pm2-windows-startup`) atau NSSM, Nginx for Windows dengan konfigurasi yang sama, dan `scripts/backup.ps1` lewat Task Scheduler.
 
 Dokumentasi API interaktif tersedia di `/api/docs` untuk akun Admin.
+
+## Penyimpanan foto
+
+- Setelah satu bulan berakhir, semua foto bulan itu dijadikan satu file `tms-foto-YYYY-MM.zip` berisi foto per tool dan `daftar-foto.csv`.
+- Foto yang lebih lama dari `photo_retention_months` (Settings, default 6, 0 = tidak pernah) dihapus dari server, hanya bila sudah ada di arsip. Foto barang yang berlaku, foto kondisi terakhir tiap tool, dan foto pinjaman aktif tidak dihapus. Catatan transaksinya tetap ada dan History menunjukkan nama arsipnya.
+- Simpan ke Google Drive dengan salah satu cara:
+  - **Otomatis:** pasang Google Drive for Desktop di server, isi `PHOTO_ARCHIVE_DIR` dengan folder Drive, lalu restart aplikasi. Jalankan aplikasi dengan akun Windows yang sama dengan Drive.
+  - **Manual:** buka **Penyimpanan foto**, unduh ZIP, upload ke Drive, lalu hapus ZIP dari server.
 
 ## Peran
 
@@ -132,4 +141,6 @@ Dokumentasi API interaktif tersedia di `/api/docs` untuk akun Admin.
 | Pinjam, kembali, Mark Lost | ya | ya | tidak |
 | Keputusan slot Lost, status pengadaan | ya | tidak | tidak |
 | History dan export | ya | lihat dan export | tidak |
+| Galeri foto | ya | ya | tidak |
+| Penyimpanan dan arsip foto | ya | tidak | tidak |
 | Akun staf, Settings, Audit log | ya | tidak | tidak |

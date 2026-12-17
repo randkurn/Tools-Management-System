@@ -11,14 +11,29 @@ KEEP_DAYS="${KEEP_DAYS:-30}"
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date +%F_%H%M)"
 FILE="$BACKUP_DIR/tms_$STAMP.dump"
-PHOTOS="$BACKUP_DIR/tms_$STAMP.photos.tar.gz"
 PHOTO_DIR="${PHOTO_DIR:-backend/var/photos}"
 case "$PHOTO_DIR" in /*) ;; *) PHOTO_DIR="$ROOT/$PHOTO_DIR" ;; esac
 mkdir -p "$PHOTO_DIR"
 pg_dump --format=custom --no-owner --file="$FILE" "$DB_URL"
 pg_restore --list "$FILE" > /dev/null   # verifikasi arsip dapat dibaca
-# Foto diarsipkan setelah database, jadi setiap foto yang tercatat di dump pasti ada di arsip
-tar -czf - -C "$PHOTO_DIR" . > "$PHOTOS"
-tar -tzf - < "$PHOTOS" > /dev/null
-find "$BACKUP_DIR" \( -name 'tms_*.dump' -o -name 'tms_*.photos.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
-echo "$(date -Is) backup OK: $FILE ($(du -h "$FILE" | cut -f1)), $PHOTOS ($(du -h "$PHOTOS" | cut -f1))"
+# Foto tidak pernah berubah, jadi cukup disalin sekali ke $BACKUP_DIR/photos (setelah database, agar foto yang tercatat pasti ada).
+# Foto yang sudah dihapus dari server dipindah ke photos-dihapus dan dibuang setelah KEEP_DAYS.
+MIRROR="$BACKUP_DIR/photos"
+TRASH="$BACKUP_DIR/photos-dihapus"
+mkdir -p "$MIRROR" "$TRASH"
+NEW=0
+for f in "$PHOTO_DIR"/*.*; do
+  [ -f "$f" ] || continue
+  t="$MIRROR/$(basename "$f")"
+  [ -e "$t" ] && continue
+  cp -p "$f" "$t.part" && mv "$t.part" "$t"
+  NEW=$((NEW + 1))
+done
+for t in "$MIRROR"/*.*; do
+  [ -f "$t" ] || continue
+  n="$(basename "$t")"
+  if [ ! -e "$PHOTO_DIR/$n" ]; then mv "$t" "$TRASH/$n"; touch "$TRASH/$n"; fi
+done
+find "$TRASH" -type f -mtime +"$KEEP_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 \( -name 'tms_*.dump' -o -name 'tms_*.photos.tar.gz' \) -mtime +"$KEEP_DAYS" -delete
+echo "$(date -Is) backup OK: $FILE ($(du -h "$FILE" | cut -f1)), $NEW foto baru disalin ke $MIRROR"

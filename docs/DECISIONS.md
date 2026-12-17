@@ -28,6 +28,7 @@ Dokumen sumber: Phase 3 (desain) > Phase 2 (kebutuhan) > Phase 4–5. Keputusan 
 | D20 | Akun demo dibuat dengan password acak, dicetak sekali dan disimpan di `backend/var/demo-credentials.txt` (di-ignore Git). `create-admin` menanyakan password secara interaktif. | Larangan password di kode. |
 | D21 | Foto wajib untuk tool baru, setiap peminjaman, dan setiap pengembalian (kondisi baik maupun rusak). Foto transaksi tidak bisa diubah atau dihapus (trigger database). Guest hanya melihat foto barang. File disimpan di `PHOTO_DIR`, metadata di tabel `photos`; browser mengecilkan foto ke sisi terpanjang 1280 px sebelum dikirim. | Permintaan pengguna, di luar dokumen Phase 2–5. Tool lama tanpa foto tetap bisa dipinjam dan fotonya ditambahkan lewat Edit. |
 | D22 | Tool Master memilih batas kembali saat peminjaman: durasi (jam/hari) atau tanggal dan jam. `borrow_duration_hours` menjadi nilai awal, `max_borrow_hours` (default 720 jam) menjadi batas terlama. | Permintaan pengguna; memperluas BR-03 yang memakai satu durasi untuk semua. |
+| D23 | Foto diarsipkan per bulan (ZIP) lalu file yang lebih lama dari `photo_retention_months` (default 6) dihapus setelah masuk arsip. Baris `photos` tetap ada dengan `archived_in` dan `purged_at`. Integrasi Drive lewat folder tersinkron (`PHOTO_ARCHIVE_DIR`) atau unduh manual, tanpa API Google. | Permintaan pengguna agar storage tidak penuh. Cara ini tidak butuh akun atau kunci Google di server. |
 
 ## Arah desain UI (unslop)
 
