@@ -1,6 +1,7 @@
 // Seed dasar: roles, categories, system_settings default (Phase 3 Bab 4.5). Idempoten.
 export const DEFAULT_SETTINGS = [
-  ['borrow_duration_hours', '24', 'int', 'Durasi pinjam dalam jam (BR-03)'],
+  ['borrow_duration_hours', '24', 'int', 'Durasi pinjam awal (jam), bisa diubah Tool Master saat peminjaman (BR-03)'],
+  ['max_borrow_hours', '720', 'int', 'Batas terlama durasi pinjam yang boleh dipilih Tool Master (jam)'],
   ['max_active_tools', '5', 'int', 'Kuota slot aktif per user (BR-02)'],
   ['pending_timeout_minutes', '5', 'int', 'Lama hold transaksi pending sebelum konfirmasi (BR-06)'],
   ['overdue_check_interval_min', '1', 'int', 'Interval scheduler overdue (menit)'],
