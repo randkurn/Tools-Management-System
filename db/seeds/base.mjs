@@ -2,6 +2,7 @@
 export const DEFAULT_SETTINGS = [
   ['borrow_duration_hours', '24', 'int', 'Durasi pinjam awal (jam), bisa diubah Tool Master saat peminjaman (BR-03)'],
   ['max_borrow_hours', '720', 'int', 'Batas terlama durasi pinjam yang boleh dipilih Tool Master (jam)'],
+  ['photo_retention_months', '6', 'int', 'Foto lebih lama dari ini dihapus dari server setelah masuk arsip bulanan. 0 = tidak pernah dihapus'],
   ['max_active_tools', '5', 'int', 'Kuota slot aktif per user (BR-02)'],
   ['pending_timeout_minutes', '5', 'int', 'Lama hold transaksi pending sebelum konfirmasi (BR-06)'],
   ['overdue_check_interval_min', '1', 'int', 'Interval scheduler overdue (menit)'],
