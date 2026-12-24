@@ -13,7 +13,7 @@ export const helmetMw = helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
-  strictTransportSecurity: config.cookieSecure ? { maxAge: 31536000 } : false,
+  strictTransportSecurity: config.hsts ? { maxAge: 31536000 } : false,
 });
 
 const limitHandler = (req, res) =>

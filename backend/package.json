@@ -29,6 +29,7 @@
     "nodemailer": "^10.6.3",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
+    "selfsigned": "^5.5.0",
     "swagger-ui-express": "^5.0.1",
     "yaml": "^2.9.1",
     "yazl": "^3.3.1",

@@ -32,6 +32,11 @@ export const config = {
   sessionSecret: env.SESSION_SECRET || (isTest ? 'test-secret' : ''),
   sessionIdleMinutes: int(env.SESSION_IDLE_MINUTES, 30),
   cookieSecure: bool(env.COOKIE_SECURE, false),
+  // HSTS dimatikan di mode LAN agar http://localhost untuk development tidak ikut dipaksa HTTPS
+  hsts: bool(env.HSTS, bool(env.COOKIE_SECURE, false)),
+  // Diisi scripts/lan.mjs bila Node melayani HTTPS sendiri tanpa Nginx
+  tlsCertFile: env.TLS_CERT_FILE || '',
+  tlsKeyFile: env.TLS_KEY_FILE || '',
   trustProxy: bool(env.TRUST_PROXY, false),
   appBaseUrl: env.APP_BASE_URL || 'http://localhost:5173',
   email: {
