@@ -64,6 +64,19 @@ docs/       dokumen proyek dan dokumentasi teknis
 
 Kamera browser hanya aktif di `localhost` atau HTTPS. Di komputer dev, scan bisa lewat kamera laptop, scanner USB (mengetik isi QR lalu Enter), atau tempel isi QR (`TMS1.xxxx`) ke kolom input. Isi QR tiap tool/user terlihat di endpoint detail dan di tab QR.
 
+## Membuka dari HP di jaringan yang sama
+
+```powershell
+npm run lan
+```
+
+Perintah ini mem-build web, membuat sertifikat HTTPS untuk alamat IP laptop, lalu menampilkan alamat dan QR untuk dipindai HP. Database harus sudah menyala (`npm run db:local`).
+
+- HP dan laptop harus di Wi-Fi yang sama. Wi-Fi kampus sering memblokir koneksi antarperangkat; pakai hotspot bila halaman tidak terbuka.
+- Browser menampilkan peringatan karena sertifikat dibuat sendiri. Periksa alamat IP-nya, lalu pilih Lanjutkan.
+- Bila alamat IP laptop berubah, hentikan lalu jalankan lagi perintahnya. Port bisa diganti lewat env `LAN_PORT` (default 8443).
+- Cara ini untuk uji coba. Untuk pemakaian harian ikuti bagian Deploy.
+
 ## Test
 
 ```powershell
