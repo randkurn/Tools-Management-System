@@ -1,4 +1,4 @@
-# Wizard instalasi dari folder USB. Dipanggil INSTALL.bat.
+# Wizard instalasi dari folder USB. Dipanggil TMS-Setup.exe.
 param([string]$UsbDir = (Split-Path -Parent $PSScriptRoot), [string]$PrereqDir)
 . "$PSScriptRoot\common.ps1"
 Assert-Admin

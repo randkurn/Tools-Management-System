@@ -27,7 +27,7 @@ try {
   if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
   Expand-Archive $Package -DestinationPath $tmp
   $releaseFile = Join-Path $tmp 'RELEASE'
-  if (-not (Test-Path $releaseFile)) { throw 'Paket tidak berisi file RELEASE. Buat dengan make-release.ps1.' }
+  if (-not (Test-Path $releaseFile)) { throw 'Paket tidak berisi file RELEASE. Buat dengan installer/build.mjs.' }
   $version = (Get-Content $releaseFile -Raw).Trim()
   if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "Nomor rilis tidak valid: $version" }
   $new = Join-Path $p.Releases $version

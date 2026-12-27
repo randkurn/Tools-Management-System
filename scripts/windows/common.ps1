@@ -70,7 +70,7 @@ function Invoke-WithPg($Url, [scriptblock]$Block) {
 
 function Assert-LastExit($What) { if ($LASTEXITCODE -ne 0) { throw "$What gagal (exit $LASTEXITCODE)" } }
 
-# Paket offline (make-release.ps1 -Offline) sudah berisi node_modules dan frontend hasil build
+# Paket offline (installer/build.mjs) sudah berisi node_modules dan frontend hasil build
 function Build-Release($Dir) {
   if ((Test-Path (Join-Path $Dir 'node_modules')) -and (Test-Path (Join-Path $Dir 'frontend/dist/index.html'))) {
     Write-Host 'Paket offline: npm ci dan build dilewati.'

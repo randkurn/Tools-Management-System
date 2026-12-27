@@ -26,7 +26,7 @@ Tidak ada test gagal. Catatan: 9 test arsip foto gagal bila role database test b
 
 ## Belum bisa diuji (butuh Windows)
 
-`preflight.ps1`, `install.ps1`, `uninstall.ps1`, `start.ps1`, `stop.ps1`, `status.ps1` di Windows, `diagnostics.ps1`, `health-check.ps1`, `make-release.ps1`, NSSM, Nginx for Windows, `icacls`, firewall, Task Scheduler, autostart, semua skrip di Windows PowerShell 5.1.
+`preflight.ps1`, `install.ps1`, `uninstall.ps1`, `start.ps1`, `stop.ps1`, `status.ps1` di Windows, `diagnostics.ps1`, `health-check.ps1`, `installer/build.mjs` di Windows, NSSM, Nginx for Windows, `icacls`, firewall, Task Scheduler, autostart, semua skrip di Windows PowerShell 5.1.
 
 ## Uji manual di PT
 

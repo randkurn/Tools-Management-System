@@ -10,7 +10,7 @@ const read = (f) => {
     return '';
   }
 };
-// RELEASE ditulis oleh scripts/windows/make-release.ps1; di komputer dev pakai versi package.json
+// RELEASE ditulis oleh installer/build.mjs; di komputer dev pakai versi package.json
 const version = read('RELEASE') || JSON.parse(read('package.json') || '{}').version || 'unknown';
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
