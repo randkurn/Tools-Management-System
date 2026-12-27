@@ -98,6 +98,7 @@ r.all('/history/:id', (req, res) =>
 r.get('/overdue', staffOnly, v(page), txn.overdueList);
 r.post('/overdue/check', adminOnly, txn.overdueCheck);
 r.post('/overdue/:id/resend-email', staffOnly, v(id), txn.overdueResend);
+r.post('/overdue/:id/whatsapp', staffOnly, v(id), txn.overdueWhatsapp);
 r.get('/reports/overdue', staffOnly, v({ query: S.rangeQuery }), txn.reportOverdue);
 r.get('/reports/lost', staffOnly, v({ query: S.rangeQuery }), txn.reportLost);
 

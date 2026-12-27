@@ -30,6 +30,13 @@ export async function overdueCheck(req, res) {
   await audit(null, ctxFrom(req), 'OVERDUE_CHECK_MANUAL', 'scheduler', null, null, r);
   ok(res, r);
 }
+export async function overdueWhatsapp(req, res) {
+  const data = await overdueService.whatsappReminder(ctxFrom(req), req.valid.params.id);
+  if (!data) throw conflict('Transaksi tidak berstatus overdue');
+  if (!data.phone) throw conflict('Nomor telepon peminjam belum diisi atau tidak valid. Perbaiki di menu User.');
+  res.json({ success: true, data });
+}
+
 export async function overdueResend(req, res) {
   const n = await overdueService.resendOverdueEmail(ctxFrom(req), req.valid.params.id);
   if (!n) throw conflict('Transaksi tidak berstatus overdue');

@@ -506,6 +506,9 @@ paths:
   /overdue/{id}/resend-email:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     post: { tags: [History], summary: Antrekan ulang email pengingat overdue (tambahan, tombol Overdue Alert). TM., responses: { '202': { description: Accepted }, '409': { $ref: '#/components/responses/Error' } } }
+  /overdue/{id}/whatsapp:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post: { tags: [History], summary: 'Siapkan link dan QR wa.me untuk mengingatkan peminjam. TM.', responses: { '200': { description: '{ phone, message, url, qr }' }, '409': { $ref: '#/components/responses/Error' } } }
   /reports/overdue:
     get:
       tags: [History]

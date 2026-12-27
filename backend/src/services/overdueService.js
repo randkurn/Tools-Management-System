@@ -1,3 +1,4 @@
+import QRCode from 'qrcode';
 import { db } from '../db/knex.js';
 import { audit } from '../lib/audit.js';
 import { clock, overdueMinutes } from '../lib/clock.js';
@@ -92,4 +93,30 @@ export async function resendOverdueEmail(ctx, transactionId) {
   });
   await audit(null, ctx, 'OVERDUE_EMAIL_QUEUED', 'transactions', x.id, null, { notification_id: n.id });
   return n;
+}
+
+// 0812..., +62 812..., 62812..., 812... menjadi 62812... (format wa.me)
+export function waNumber(phone) {
+  let n = String(phone || '').replace(/\D/g, '');
+  if (n.startsWith('0')) n = `62${n.slice(1)}`;
+  else if (n.startsWith('8')) n = `62${n}`;
+  return /^\d{10,15}$/.test(n) ? n : null;
+}
+
+// Pesan tidak dikirim server: Tool Master memindai QR atau membuka link, lalu menekan kirim di WhatsApp-nya
+export async function whatsappReminder(ctx, transactionId) {
+  const x = await db('transactions as x')
+    .join('tools as t', 't.id', 'x.tool_id')
+    .join('users as u', 'u.id', 'x.user_id')
+    .where('x.id', transactionId)
+    .where('x.status', 'overdue')
+    .first('x.id', 'x.due_at', 't.tool_code', 't.name as tool_name', 'u.full_name', 'u.phone');
+  if (!x) return null;
+  const phone = waNumber(x.phone);
+  if (!phone) return { phone: null };
+  const due = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(x.due_at));
+  const message = `Halo ${x.full_name}, pengingat dari Tool Master: ${x.tool_code} ${x.tool_name} sudah melewati batas pengembalian (${due} WIB), terlambat ${formatDuration(overdueMinutes(x.due_at))}. Mohon segera dikembalikan. Terima kasih.`;
+  const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+  await audit(null, ctx, 'OVERDUE_WA_PREPARED', 'transactions', x.id, null, { tool_code: x.tool_code });
+  return { phone, message, url, qr: await QRCode.toDataURL(url, { errorCorrectionLevel: 'L', margin: 2, width: 320 }) };
 }

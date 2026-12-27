@@ -3,6 +3,7 @@ import request from 'supertest';
 import { app, resetDb, makeStaff, agentFor, owner, makeTool, makeUser, borrow, clock } from './helpers.js';
 import { runOverdueCheck } from '../src/services/overdueService.js';
 import { processQueue, sentTestMails, setTestTransport } from '../src/services/emailService.js';
+import { waNumber } from '../src/services/overdueService.js';
 import { startScheduler } from '../src/jobs/scheduler.js';
 
 
@@ -13,6 +14,25 @@ describe('Overdue', () => {
     await resetDb();
     tmRow = await makeStaff('tm1');
     tm = await agentFor('tm1');
+  });
+
+  it('nomor HP dinormalkan ke format wa.me', () => {
+    for (const p of ['0812-3456-7890', '+62 812 3456 7890', '81234567890']) expect(waNumber(p)).toBe('6281234567890');
+    expect(waNumber('123')).toBeNull();
+    expect(waNumber(null)).toBeNull();
+  });
+
+  it('pengingat WhatsApp berisi link wa.me dan QR, hanya untuk yang overdue', async () => {
+    const { txn, u } = await borrowAt(new Date('2026-03-01T01:00:00Z'));
+    expect((await tm.post(`/api/overdue/${txn.id}/whatsapp`)).status).toBe(409);
+    await owner('users').where({ id: u.id }).update({ phone: '081234567890' });
+    clock.set(new Date('2026-03-05T01:00:00Z'));
+    tm = await agentFor('tm1');
+    await runOverdueCheck(clock.now());
+    const res = await tm.post(`/api/overdue/${txn.id}/whatsapp`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.url).toMatch(/^https:\/\/wa\.me\/6281234567890\?text=Halo%20/);
+    expect(res.body.data.qr).toMatch(/^data:image\/png;base64,/);
   });
 
   async function borrowAt(date) {
