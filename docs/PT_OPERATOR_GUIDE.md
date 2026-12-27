@@ -2,45 +2,35 @@
 
 Alamat aplikasi: `https://________`
 
-## Menyalakan server
-Tekan tombol power, tunggu 2 sampai 3 menit. Tidak perlu login atau membuka terminal.
+## Sehari-hari
+Nyalakan PC server dan tunggu 3 menit. Aplikasi menyala sendiri, tanpa login.
 
-## Memeriksa status
-Buka alamat aplikasi. Bisa juga buka `https://<IP>/api/health`: `"status":"ok"` berarti sehat.
+## TMS Server Manager
+Klik dua kali ikon **TMS Server Manager** di Desktop server, lalu pilih **Yes** pada permintaan izin. Menutup Manager tidak mematikan server.
 
-Di server: klik Start, ketik PowerShell, klik kanan, Run as administrator:
+| Tombol | Kegunaan |
+|---|---|
+| Start / Stop / Restart Server | Menyalakan, mematikan, mengulang aplikasi |
+| Health Check | Memeriksa apakah aplikasi dan database sehat |
+| Buka Aplikasi / Salin Alamat | Membuka atau menyalin alamat untuk komputer lain |
+| Backup Database | Menyimpan data transaksi |
+| Backup File | Menyimpan foto dan arsip foto |
+| Restore | Mengembalikan data lama. Hubungi developer dulu |
+| Update GitHub / Update dari File | Memasang versi baru, sesudah konfirmasi |
+| Lihat Log / Folder Log | Catatan kesalahan |
+| Kirim Diagnosa | Membuat file zip di Desktop untuk developer |
+| Keluar | Menutup Manager |
 
-```powershell
-C:\TMS\scripts\status.ps1
-```
+Bagian atas menunjukkan status aplikasi, database, backup terakhir, dan alamat. Kotak bawah menunjukkan SELESAI atau GAGAL.
 
-## Restart layanan
+## Bila bermasalah
+1. Tekan Restart Server, tunggu, tekan Health Check.
+2. Bila muncul "Database tidak bisa dihubungi", data **tidak tersimpan**. Catat di kertas dan restart PC lewat menu Start.
+3. Bila masih bermasalah, tekan Kirim Diagnosa dan kirim zip-nya ke developer. Jangan kirim password.
 
-```powershell
-C:\TMS\scripts\stop.ps1
-C:\TMS\scripts\start.ps1
-```
+Backup berjalan sendiri tiap pukul 12.00.
 
-Bila masih bermasalah, restart PC lewat menu Start. Jangan tahan tombol power.
-
-## Tanda database bermasalah
-Muncul pesan "Database tidak bisa dihubungi. Data TIDAK tersimpan." Catat peminjaman di kertas, restart PC, hubungi developer bila pesan masih muncul. Masukkan catatan kertas setelah normal.
-
-## Backup
-Jalan otomatis tiap pukul 12.00. Untuk backup manual:
-
-```powershell
-C:\TMS\scripts\backup.ps1
-```
-
-Harus muncul `Backup OK`.
-
-## Menghubungi developer
-
-```powershell
-C:\TMS\scripts\diagnostics.ps1
-```
-
-Kirim file zip di Desktop beserta jam kejadian dan foto layar. Jangan kirim password.
+## Uninstall (hanya Admin IT)
+Settings, Apps, Tool Management System. Data, database, dan backup tidak ikut terhapus.
 
 Developer: ________

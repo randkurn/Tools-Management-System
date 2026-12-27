@@ -12,34 +12,16 @@ Status: skrip instalasi **belum pernah dijalankan di Windows**. Coba dulu di PC 
 
 Skrip memakai NSSM, bukan PM2, karena service Windows hidup tanpa ada user yang login.
 
-## Buat paket rilis (PC developer)
+## Instalasi
 
-Naikkan versi, commit, lalu:
+1. Developer: `node installer/build.mjs v1.1.0`, lalu isi `usb\prasyarat` (lihat `BACA-DULU.txt`).
+2. Server: klik dua kali `TMS-Setup-v1.1.0.exe`. Wizard menanyakan IP, hostname, folder backup, password `postgres`, dan akun Admin.
 
-```powershell
-git tag -a v1.1.0 -m "Rilis 1.1.0"
-```
+Wizard memasang Node.js dan PostgreSQL dari folder prasyarat bila belum ada, lalu membuat database, service, sertifikat, firewall, jadwal backup, dan pintasan **TMS Server Manager**.
 
-```powershell
-.\scripts\windows\make-release.ps1 -Tag v1.1.0
-```
+Bila gagal di tengah, baca `TROUBLESHOOTING.md`. Installer tidak menyentuh database `tms_db` yang sudah ada tanpa `.env`.
 
-Hasilnya `releases\tms-v1.1.0.zip` dan SHA256. Kirim hash lewat jalur yang berbeda dari file zip. Butuh Git 2.38 atau lebih baru.
-
-## Instalasi (server, PowerShell Administrator)
-
-Ekstrak zip ke folder sementara, masuk ke folder itu, lalu:
-
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\windows\install.ps1 -Package C:\tmp\tms-v1.1.0.zip -Sha256 <hash> -ServerIp 192.168.1.10 -NssmPath C:\tmp\nssm.exe -NginxDir C:\tmp\nginx -BackupDir D:\backup\tms -BackupMirrorDir E:\tms
-```
-
-Installer menjalankan preflight, membuat database dan role dengan password acak, migrasi, seed dasar (tanpa data demo), akun Admin pertama, sertifikat, service, firewall, jadwal backup (12.00) dan health check (tiap 5 menit).
-
-Bila gagal di tengah: perbaiki penyebabnya, jalankan `uninstall.ps1` jika service sudah terbuat, lalu ulangi. Tambahkan `-SkipAdmin` bila akun Admin sudah dibuat. Installer berhenti bila database `tms_db` sudah ada tanpa `.env`, dan tidak menyentuh isinya.
-
-Untuk instalasi dari flashdisk tanpa internet, ikuti [INSTALASI_SATU_HARI.md](INSTALASI_SATU_HARI.md). Masalah umum: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+Windows Server Core tidak punya GUI: jalankan `C:\TMS\scripts\manager.ps1 -Menu`.
 
 ## Susunan folder
 

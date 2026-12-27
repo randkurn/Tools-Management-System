@@ -4,7 +4,8 @@ Mulai dari `C:\TMS\scripts\status.ps1`. Log ada di `C:\TMS\logs`.
 
 | Gejala | Periksa | Tindakan |
 |---|---|---|
-| "running scripts is disabled" | Execution policy | Pakai `INSTALL.bat`, atau `Set-ExecutionPolicy -Scope Process Bypass`. Bila diblokir Group Policy, minta IT |
+| Manager tidak muncul | Group Policy atau Server Core | `powershell -ExecutionPolicy Bypass -File C:\TMS\scripts\manager.ps1 -Menu` |
+| "running scripts is disabled" | Execution policy | Pakai `TMS-Setup.exe`, atau `Set-ExecutionPolicy -Scope Process Bypass`. Bila diblokir Group Policy, minta IT |
 | Preflight: port 80/443 dipakai | IIS atau aplikasi lain | IIS: `Stop-Service W3SVC; Set-Service W3SVC -StartupType Disabled`, hanya dengan izin IT |
 | Preflight: Node.js tidak ditemukan | PowerShell dibuka sebelum instalasi Node | Tutup, buka lagi |
 | "password authentication failed" | Password `postgres` | Ulangi dengan password yang benar |

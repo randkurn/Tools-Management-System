@@ -36,6 +36,10 @@ Lihat bagian Uji terima di `PT_INSTALLATION_CHECKLIST.md`.
 
 `npm audit --omit=dev`: 2 high, 1 moderate, semuanya lewat `exceljs` (`unzipper`, `uuid`). Perbaikan otomatis menurunkan `exceljs` ke 1.7.0 (breaking), jadi tidak dijalankan. Celah `unzipper` menyangkut ekstraksi zip; aplikasi memakai `exceljs` untuk export. Pantau rilis `exceljs`.
 
-## Paket offline dan wizard
+## Installer dan Manager (28 Desember 2026)
 
-Di Linux: susunan paket tanpa devDependencies bisa menjalankan migrasi, seed, server, dan `make-cert.mjs`. Belum diuji di Windows: `siapkan-usb.ps1`, `make-release.ps1 -Offline`, `INSTALL.bat`, `setup.ps1`, `restart.ps1`, `set-ip.ps1`, workflow `windows-install`.
+Lulus di Linux: `installer/build.mjs` menghasilkan `.exe` (NSIS), isi paket berisi binary `argon2` win32-x64 dan frontend hasil build, `update.ps1` memasang paket offline, `backup.ps1 -Only`, `update-github.ps1` dengan respons GitHub tiruan.
+
+Belum diuji di Windows: menjalankan `.exe`, GUI `manager.ps1`, menu teks, pintasan, entri uninstall.
+
+Workflow `windows-install` untuk commit `485bba3` gagal sebelum mulai: akun GitHub terkunci karena masalah billing.
