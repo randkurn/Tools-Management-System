@@ -6,6 +6,10 @@ import { seedBase } from '../db/seeds/base.mjs';
 import { seedDemo } from '../db/seeds/demo.mjs';
 
 const mode = process.argv[2] || 'base';
+if (mode === 'demo' && config.isProd) {
+  console.error('Seed demo ditolak: NODE_ENV=production.');
+  process.exit(1);
+}
 const knex = knexFactory({ client: 'pg', connection: config.migrationDatabaseUrl });
 try {
   await seedBase(knex);

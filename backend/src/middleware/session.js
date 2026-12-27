@@ -4,7 +4,9 @@ import pg from 'pg';
 import { config } from '../config.js';
 
 const PgStore = connectPg(session);
-export const sessionPool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
+export const sessionPool = new pg.Pool({ connectionString: config.databaseUrl, max: 5, connectionTimeoutMillis: 5000 });
+// Tanpa handler ini, koneksi idle yang diputus PostgreSQL (restart service) mematikan proses Node
+sessionPool.on('error', (e) => console.error('[db] koneksi sesi terputus:', e.message));
 
 export const sessionMw = session({
   store: new PgStore({ pool: sessionPool, tableName: 'session', createTableIfMissing: false, pruneSessionInterval: 15 * 60 }),

@@ -8,6 +8,7 @@ import { csrfMw } from './middleware/csrf.js';
 import { loadStaff } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import routes from './routes/index.js';
+import { health } from './lib/health.js';
 
 // Urutan middleware Phase 3 Bab 3.3:
 // helmet → rate limit → session → CSRF → authenticate → authorize(role) → validate → controller → service → audit
@@ -16,6 +17,8 @@ export function createApp() {
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
   app.use(helmetMw);
+  // Sebelum rate limit dan sesi, supaya tetap menjawab saat database mati
+  app.get('/api/health', health);
   app.use('/api', apiLimiter);
   // Hanya endpoint yang menerima foto yang boleh menerima body besar (foto 3 MB = 4 MB base64)
   app.use(['/api/tools', '/api/borrow', '/api/return'], express.json({ limit: '4200kb' }));

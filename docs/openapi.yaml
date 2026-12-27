@@ -160,6 +160,13 @@ security:
   - session: []
     csrf: []
 paths:
+  /health:
+    get:
+      summary: Status aplikasi dan database (tanpa login)
+      security: []
+      responses:
+        "200": { description: Aplikasi dan database normal }
+        "503": { description: Database tidak bisa dihubungi }
   /auth/csrf:
     get:
       tags: [Auth]

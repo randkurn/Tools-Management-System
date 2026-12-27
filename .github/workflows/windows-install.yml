@@ -1,0 +1,56 @@
+# Menjalankan installer sungguhan di Windows Server dengan PowerShell 5.1
+name: windows-install
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/windows-deployment]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Siapkan prasyarat
+        shell: powershell
+        run: |
+          Set-Service $env:PGSERVICENAME -StartupType Automatic
+          Start-Service $env:PGSERVICENAME
+          Stop-Service W3SVC -Force -ErrorAction SilentlyContinue
+          choco install nssm -y --no-progress
+          $nginx = (Get-ChildItem C:\tools -Directory -Filter 'nginx*' | Select-Object -First 1).FullName
+          if (-not $nginx) { choco install nginx -y --no-progress; $nginx = (Get-ChildItem C:\tools -Directory -Filter 'nginx*' | Select-Object -First 1).FullName }
+          Stop-Service nginx -Force -ErrorAction SilentlyContinue
+          "NGINX_DIR=$nginx" | Out-File $env:GITHUB_ENV -Append -Encoding ascii
+      - name: Buat paket offline
+        shell: powershell
+        run: .\scripts\windows\make-release.ps1 -Tag v1.1.0 -Offline
+      - name: Instal
+        shell: powershell
+        env:
+          TMS_PG_SUPER_PASSWORD: root
+        run: |
+          $zip = "$PWD\releases\tms-v1.1.0.zip"
+          $hash = ((Get-Content "$zip.sha256") -split ' ')[0]
+          $nssm = (Get-ChildItem C:\ProgramData\chocolatey\lib\NSSM -Recurse -Filter nssm.exe | Where-Object FullName -like '*win64*' | Select-Object -First 1).FullName
+          .\scripts\windows\install.ps1 -Package $zip -Sha256 $hash -ServerIp 127.0.0.1 -NssmPath $nssm -NginxDir $env:NGINX_DIR -BackupDir C:\tms-backup -PgBin $env:PGBIN -SkipAdmin -MinFreeGB 5
+      - name: Uji HTTPS, restart, backup, restore
+        shell: powershell
+        run: |
+          curl.exe -fsS --cacert C:\TMS\certs\ca.crt --ssl-no-revoke https://127.0.0.1/api/health
+          if ($LASTEXITCODE -ne 0) { throw 'HTTPS gagal' }
+          C:\TMS\scripts\restart.ps1
+          C:\TMS\scripts\status.ps1
+          C:\TMS\scripts\backup.ps1 -PgBin $env:PGBIN
+          $dump = (Get-ChildItem C:\tms-backup -Filter *.dump | Sort-Object Name -Descending | Select-Object -First 1).FullName
+          C:\TMS\scripts\restore.ps1 -Dump $dump -PgBin $env:PGBIN -Confirm tms_db
+          curl.exe -fsS http://127.0.0.1:3000/api/health
+          if ($LASTEXITCODE -ne 0) { throw 'Tidak sehat sesudah restore' }
+      - name: Log bila gagal
+        if: always()
+        shell: powershell
+        run: Get-ChildItem C:\TMS\logs -ErrorAction SilentlyContinue | ForEach-Object { "== $($_.Name)"; Get-Content $_.FullName -Tail 60 }

@@ -4,7 +4,8 @@ import dotenv from 'dotenv';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = path.resolve(here, '..', '..');
-dotenv.config({ path: path.join(ROOT_DIR, '.env'), quiet: true });
+// Di server produksi .env berada di luar folder rilis (lihat scripts/windows)
+dotenv.config({ path: process.env.TMS_ENV_FILE || path.join(ROOT_DIR, '.env'), quiet: true });
 
 const env = process.env;
 const isTest = env.NODE_ENV === 'test' || env.VITEST === 'true';

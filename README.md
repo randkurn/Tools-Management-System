@@ -133,7 +133,7 @@ Panduan lengkap ada di Phase 5–6 Bab 7–11. Ringkasnya untuk Ubuntu/Debian:
 
 Memperbarui versi yang sudah terpasang: `git pull`, `npm ci`, `npm run migrate`, `npm run build`, lalu restart aplikasi.
 
-Server Windows: jalankan backend dengan PM2 (`pm2-windows-startup`) atau NSSM, Nginx for Windows dengan konfigurasi yang sama, dan `scripts/backup.ps1` lewat Task Scheduler.
+Server Windows: ikuti [docs/WINDOWS_SERVER_DEPLOYMENT.md](docs/WINDOWS_SERVER_DEPLOYMENT.md). Skripnya ada di `scripts/windows/`.
 
 Dokumentasi API interaktif tersedia di `/api/docs` untuk akun Admin.
 

@@ -1,8 +1,8 @@
 # Test Report
 
-Dibuat otomatis oleh `npm run test:report` pada 17/12/2026, 11.36.06 WIB.
+Dibuat otomatis oleh `npm run test:report` pada 27/12/2026, 20.49.02 WIB.
 
-Ringkasan: **131 dari 131 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
+Ringkasan: **135 dari 135 test otomatis lulus** (backend Vitest + Supertest terhadap PostgreSQL uji, frontend Vitest + Testing Library).
 
 Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server nyata. Konfigurasi = diverifikasi saat deploy.
 
@@ -223,6 +223,10 @@ Status: Lulus = test otomatis lulus. Manual (Choeron) = butuh perangkat/server n
 | `backend/tests/crud_qr.test.js` | Staff: edit profil, reset password, dan buka kunci tersimpan serta tercatat di audit tanpa password | Lulus |
 | `backend/tests/crud_qr.test.js` | borrowing-limit dihitung dari database | Lulus |
 | `backend/tests/crud_qr.test.js` | QR user dan staf bisa diunduh; QR staf hanya Admin | Lulus |
+| `backend/tests/health.test.js` | GET /api/health menjawab 200 dengan versi skema dari localhost | Lulus |
+| `backend/tests/health.test.js` | klien LAN tidak mendapat versi | Lulus |
+| `backend/tests/health.test.js` | gagal query database menghasilkan 503 | Lulus |
+| `backend/tests/health.test.js` | error koneksi dipetakan ke DB_UNAVAILABLE | Lulus |
 | `backend/tests/history_admin.test.js` | TC-HIS-01 Filter history: user, tool, TM, status, q, tanggal | Lulus |
 | `backend/tests/history_admin.test.js` | TC-HIS-03 History tidak dapat dihapus (405), juga oleh Admin | Lulus |
 | `backend/tests/history_admin.test.js` | TC-HIS-04 / TC-SEC-14 Export CSV sesuai filter, tanpa injeksi rumus; audit EXPORT | Lulus |
