@@ -83,6 +83,12 @@ function Build-Release($Dir) {
   } finally { Pop-Location }
 }
 
+# node dipanggil langsung: paket offline tidak membawa shim node_modules/.bin untuk Windows
+function Invoke-Migrate {
+  node node_modules/knex/bin/cli.js --knexfile backend/knexfile.js migrate:latest
+  Assert-LastExit 'Migrasi'
+}
+
 function Get-TmsServices {
   if (-not (Get-Command Get-Service -ErrorAction SilentlyContinue)) { return @() }
   return @(Get-Service -Name $AppService, $WebService -ErrorAction SilentlyContinue)

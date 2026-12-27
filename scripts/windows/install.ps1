@@ -88,11 +88,11 @@ try {
   $env:TMS_ENV_FILE = $p.Env; $env:NODE_ENV = 'production'
   Push-Location $release
   try {
-    npm run migrate; Assert-LastExit 'Migrasi'
-    npm run seed; Assert-LastExit 'Seed dasar'
+    Invoke-Migrate
+    node scripts/seed.mjs base; Assert-LastExit 'Seed dasar'
     if (-not $SkipAdmin) {
       Write-Host '--- Buat akun Admin pertama (saat mengulang instalasi pakai -SkipAdmin) ---'
-      npm run create-admin; Assert-LastExit 'create-admin'
+      node scripts/create-admin.mjs; Assert-LastExit 'create-admin'
     }
     node scripts/windows/make-cert.mjs $p.Certs $HostName $ServerIp; Assert-LastExit 'Sertifikat'
   } finally { Pop-Location; Remove-Item Env:TMS_ENV_FILE, Env:NODE_ENV }
@@ -155,6 +155,25 @@ try {
   $act = New-ScheduledTaskAction -Execute $ps -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$bin\health-check.ps1`" -InstallDir `"$InstallDir`" -Restart"
   $trg = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
   Register-ScheduledTask -TaskName 'TMS Health Check' -Action $act -Trigger $trg -Principal $who -Force | Out-Null
+
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($dir in [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('CommonPrograms')) {
+    $lnk = $shell.CreateShortcut((Join-Path $dir 'TMS Server Manager.lnk'))
+    $lnk.TargetPath = "$PSHOME\powershell.exe"
+    $lnk.Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$bin\manager.ps1`" -InstallDir `"$InstallDir`""
+    $lnk.IconLocation = "$env:SystemRoot\System32\imageres.dll,109"
+    $lnk.Save()
+    Write-Utf8 (Join-Path $dir 'Buka Aplikasi TMS.url') "[InternetShortcut]`r`nURL=https://$ServerIp`r`n"
+  }
+
+  # Muncul di "Apps" / "Programs and Features"
+  $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\TMS'
+  New-Item $key -Force | Out-Null
+  Set-ItemProperty $key DisplayName 'Tool Management System'
+  Set-ItemProperty $key DisplayVersion $version.TrimStart('v')
+  Set-ItemProperty $key Publisher 'randkurn'
+  Set-ItemProperty $key InstallLocation $InstallDir
+  Set-ItemProperty $key UninstallString "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$bin\uninstall.ps1`" -InstallDir `"$InstallDir`""
 
   Start-TmsApp
   if (-not (Wait-Health $version)) { throw "Aplikasi tidak sehat. Cek $($p.Logs)\app.error.log" }

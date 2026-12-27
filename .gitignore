@@ -7,5 +7,4 @@ coverage/
 *.log
 docs/*.docx
 docs/*.xlsx
-releases/
 usb/

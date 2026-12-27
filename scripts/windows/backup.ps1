@@ -4,7 +4,8 @@ param(
   [string]$BackupDir,
   [string]$MirrorDir,
   [int]$KeepDays = 0,
-  [string]$PgBin
+  [string]$PgBin,
+  [ValidateSet('All', 'Database', 'Files')][string]$Only = 'All'
 )
 . "$PSScriptRoot\common.ps1"
 $p = Get-TmsPaths $InstallDir
@@ -33,21 +34,28 @@ try {
   $photoDir = $cfg['PHOTO_DIR']; if (-not $photoDir) { $photoDir = $p.Photos }
   if (-not (Test-Path $photoDir)) { throw "Folder foto tidak ditemukan: $photoDir" }
   New-Item -ItemType Directory -Force $BackupDir | Out-Null
-  $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
-  $dump = Join-Path $BackupDir "tms_$stamp.dump"
-  $pgDump = Get-PgTool $PgBin 'pg_dump'
-  Invoke-WithPg $cfg['MIGRATION_DATABASE_URL'] {
-    param($a, $dbName)
-    & $pgDump @a --format=custom --no-owner --file=$dump $dbName
-    Assert-LastExit 'pg_dump'
-  }
-  & (Get-PgTool $PgBin 'pg_restore') --list $dump | Out-Null
-  Assert-LastExit 'Verifikasi arsip'
+  $dump = $null
+  if ($Only -ne 'Files') {
+    $stamp = Get-Date -Format 'yyyy-MM-dd_HHmmss'
+    $dump = Join-Path $BackupDir "tms_$stamp.dump"
+    $pgDump = Get-PgTool $PgBin 'pg_dump'
+    Invoke-WithPg $cfg['MIGRATION_DATABASE_URL'] {
+      param($a, $dbName)
+      & $pgDump @a --format=custom --no-owner --file=$dump $dbName
+      Assert-LastExit 'pg_dump'
+    }
+    & (Get-PgTool $PgBin 'pg_restore') --list $dump | Out-Null
+    Assert-LastExit 'Verifikasi arsip'
 
-  # Foto disalin setelah database, supaya foto yang tercatat di dump pasti ikut
-  $photos = Copy-New $photoDir (Join-Path $BackupDir 'photos')
-  $archiveDir = $cfg['PHOTO_ARCHIVE_DIR']; if (-not $archiveDir) { $archiveDir = $p.Archive }
-  if (Test-Path $archiveDir) { Copy-New $archiveDir (Join-Path $BackupDir 'photo-archive') | Out-Null }
+  }
+
+  $photos = 0
+  if ($Only -ne 'Database') {
+    # Foto disalin setelah database, supaya foto yang tercatat di dump pasti ikut
+    $photos = Copy-New $photoDir (Join-Path $BackupDir 'photos')
+    $archiveDir = $cfg['PHOTO_ARCHIVE_DIR']; if (-not $archiveDir) { $archiveDir = $p.Archive }
+    if (Test-Path $archiveDir) { Copy-New $archiveDir (Join-Path $BackupDir 'photo-archive') | Out-Null }
+  }
 
   $safe = Get-Content $p.Env | ForEach-Object { $_ -replace '^(\s*(SESSION_SECRET|SMTP_PASS|DATABASE_URL|MIGRATION_DATABASE_URL)\s*=).*$', '$1<isi ulang>' }
   Write-Utf8 (Join-Path $BackupDir 'env.redacted.txt') (($safe -join "`n") + "`n")
@@ -59,15 +67,17 @@ try {
   if ($MirrorDir) {
     try {
       Copy-New $BackupDir $MirrorDir | Out-Null
-      Copy-New (Join-Path $BackupDir 'photos') (Join-Path $MirrorDir 'photos') | Out-Null
+      if (Test-Path (Join-Path $BackupDir 'photos')) { Copy-New (Join-Path $BackupDir 'photos') (Join-Path $MirrorDir 'photos') | Out-Null }
       Get-ChildItem $MirrorDir -File -Filter 'tms_*.dump' | Where-Object { $_.LastWriteTime -lt $limit } | Remove-Item
       $mirrorOk = $true
     } catch { $mirrorOk = $false; Write-Warning "Salinan kedua gagal: $($_.Exception.Message)" }
   }
   # Foto di cermin backup tidak dihapus otomatis: aplikasi boleh menghapus foto lama, backup tetap menyimpannya
-  Save-State $p 'backup' @{ ok = $true; file = $dump; newPhotos = $photos; mirrorOk = $mirrorOk }
-  Write-Output "Backup OK: $dump ($photos foto baru)"
+  $state = 'backup'; if ($Only -eq 'Files') { $state = 'backup-files' }
+  Save-State $p $state @{ ok = $true; file = $dump; newPhotos = $photos; mirrorOk = $mirrorOk }
+  Write-Output "Backup OK ($Only): $dump $photos foto baru, folder $BackupDir"
 } catch {
-  Save-State $p 'backup' @{ ok = $false; error = $_.Exception.Message }
+  $state = 'backup'; if ($Only -eq 'Files') { $state = 'backup-files' }
+  Save-State $p $state @{ ok = $false; error = $_.Exception.Message }
   throw
 }

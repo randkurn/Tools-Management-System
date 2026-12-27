@@ -64,7 +64,7 @@ try {
       $env:TMS_ENV_FILE = $p.Env
       $env:NODE_ENV = 'production'
       Push-Location $new
-      try { npm run migrate; Assert-LastExit 'Migrasi' } finally { Pop-Location; Remove-Item Env:NODE_ENV, Env:TMS_ENV_FILE }
+      try { Invoke-Migrate } finally { Pop-Location; Remove-Item Env:NODE_ENV, Env:TMS_ENV_FILE }
     }
 
     Set-CurrentRelease $p $new

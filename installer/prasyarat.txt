@@ -1,0 +1,8 @@
+Isi folder ini sebelum berangkat (unduh hanya dari situs resmi):
+
+1. node-vXX-x64.msi        Node.js LTS 64-bit         https://nodejs.org
+2. postgresql-XX-x64.exe   installer PostgreSQL       https://www.postgresql.org/download/windows/
+3. nginx\nginx.exe         nginx for Windows (zip)    https://nginx.org/en/download.html
+4. nssm.exe                folder win64 dari zip      https://nssm.cc/download
+
+Lalu jalankan TMS-Setup-vX.Y.Z.exe di server (folder ini harus berada di sebelah file .exe).

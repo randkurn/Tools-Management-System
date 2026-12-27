@@ -1,13 +1,32 @@
 # Wizard instalasi dari folder USB. Dipanggil INSTALL.bat.
-param([string]$UsbDir = (Split-Path -Parent $PSScriptRoot))
+param([string]$UsbDir = (Split-Path -Parent $PSScriptRoot), [string]$PrereqDir)
 . "$PSScriptRoot\common.ps1"
 Assert-Admin
+if (-not $PrereqDir) { $PrereqDir = Join-Path $UsbDir 'prasyarat' }
+trap { Write-Host "`nGAGAL: $($_.Exception.Message)" -ForegroundColor Red; Read-Host 'Catat pesan di atas, lalu tekan Enter'; exit 1 }
+
+function Update-Path { $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User') }
+Update-Path
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+  $msi = @(Get-ChildItem $PrereqDir -Filter 'node-*.msi' -ErrorAction SilentlyContinue)[0]
+  if (-not $msi) { throw "Node.js belum terpasang. Taruh installer node-*.msi di $PrereqDir" }
+  Write-Host 'Memasang Node.js...'
+  Start-Process msiexec.exe -ArgumentList "/i `"$($msi.FullName)`" /passive" -Wait
+  Update-Path
+}
+if (-not (Get-Service 'postgresql*' -ErrorAction SilentlyContinue)) {
+  $pgExe = @(Get-ChildItem $PrereqDir -Filter 'postgresql-*.exe' -ErrorAction SilentlyContinue)[0]
+  if (-not $pgExe) { throw "PostgreSQL belum terpasang. Taruh installer postgresql-*.exe di $PrereqDir" }
+  Write-Host 'Ikuti installer PostgreSQL. CATAT password user postgres.'
+  Start-Process $pgExe.FullName -Wait
+  Update-Path
+}
 $zip = @(Get-ChildItem $UsbDir -Filter 'tms-v*.zip' | Sort-Object LastWriteTime -Descending)
 if (-not $zip.Count) { throw "Paket tms-v*.zip tidak ada di $UsbDir" }
 $zip = $zip[0].FullName
 $hash = ((Get-Content "$zip.sha256" -Raw).Trim() -split '\s+')[0]
-$nssm = Join-Path $UsbDir 'prasyarat\nssm.exe'
-$nginx = Join-Path $UsbDir 'prasyarat\nginx'
+$nssm = Join-Path $PrereqDir 'nssm.exe'
+$nginx = Join-Path $PrereqDir 'nginx'
 foreach ($need in $nssm, (Join-Path $nginx 'nginx.exe')) { if (-not (Test-Path $need)) { throw "Belum ada: $need" } }
 
 function Ask($Text, $Default) {
@@ -33,3 +52,4 @@ $backup = Ask 'Folder backup (utamakan disk lain)' $def
 
 & "$PSScriptRoot\install.ps1" -Package $zip -Sha256 $hash -ServerIp $ip -HostName $hostName -NssmPath $nssm -NginxDir $nginx -BackupDir $backup
 Write-Host "`nDi HP: buka http://$ip/ca.crt, pasang sertifikatnya, lalu buka https://$ip"
+Read-Host 'Selesai. Tekan Enter untuk menutup'
